@@ -33,7 +33,7 @@ app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
     res.setHeader("Access-Control-Allow-Credentials", "true");
   }
   if (req.method === "OPTIONS") {
@@ -267,6 +267,11 @@ function cookieValue(req,name) {
   if (!item) return "";
   try { return decodeURIComponent(item.slice(name.length+1)); } catch { return ""; }
 }
+function bearerToken(req) {
+  const value=String(req.headers.authorization||"");
+  const match=value.match(/^Bearer\\s+([A-Za-z0-9_-]{32,128})$/i);
+  return match?match[1]:"";
+}
 function sessionCookie(res,token) {
   res.cookie(SESSION_COOKIE,token,{httpOnly:true,secure:true,sameSite:"none",path:"/",maxAge:SESSION_DAYS*86400000});
 }
@@ -301,7 +306,7 @@ const OWNER_PHONE = normalizePhone(process.env.OWNER_PHONE);
 async function requireUser(req,res,next) {
   if(!pool) return res.status(503).json({error:"База данных не настроена."});
   try {
-    const token=cookieValue(req,SESSION_COOKIE);
+    const token=bearerToken(req)||cookieValue(req,SESSION_COOKIE);
     if(!token||token.length>128) return res.status(401).json({error:"Войди в аккаунт, чтобы продолжить."});
     const result=await pool.query(`SELECT u.id,u.email,u.phone,u.phone_verified FROM user_sessions s JOIN users u ON u.id=s.user_id
       WHERE s.token_hash=$1 AND s.expires_at>NOW() LIMIT 1`,[hashToken(token)]);
@@ -371,7 +376,8 @@ app.post("/api/auth/register", rateLimit({ max: 5, windowMs: 600000 }), sameOrig
     return res.status(201).json({
       user: authUserPayload(user),
       ...await accountPlan(user.id),
-      recoveryCodes
+      recoveryCodes,
+      sessionToken
     });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
@@ -403,7 +409,7 @@ app.post("/api/auth/login", rateLimit({ max: 10, windowMs: 600000 }), sameOrigin
     }
     const sessionToken = await createUserSession(user.id);
     sessionCookie(res, sessionToken);
-    return res.json({ user: authUserPayload(user), ...await accountPlan(user.id) });
+    return res.json({ user: authUserPayload(user), ...await accountPlan(user.id), sessionToken });
   } catch (error) {
     console.error("Account login failed:", error.message);
     return res.status(500).json({ error: "Не удалось выполнить вход. Попробуй позже." });
@@ -445,7 +451,7 @@ app.post("/api/auth/recover", rateLimit({ max: 5, windowMs: 600000 }), sameOrigi
     const sessionToken = await createUserSession(user.id, client);
     await client.query("COMMIT");
     sessionCookie(res, sessionToken);
-    return res.json({ user: authUserPayload(user), ...await accountPlan(user.id), recoveryCodes });
+    return res.json({ user: authUserPayload(user), ...await accountPlan(user.id), recoveryCodes, sessionToken });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     console.error("Account recovery failed:", error.message);
@@ -547,7 +553,7 @@ app.get("/api/admin/overview",requireUser,async(req,res)=>{
   }
 });
 app.post("/api/auth/logout",sameOrigin,async(req,res)=>{
-  const token=cookieValue(req,SESSION_COOKIE);
+  const token=bearerToken(req)||cookieValue(req,SESSION_COOKIE);
   if(pool&&token) await pool.query("DELETE FROM user_sessions WHERE token_hash=$1",[hashToken(token)]).catch(()=>{});
   clearSession(res);res.json({ok:true});
 });
