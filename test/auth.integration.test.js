@@ -332,6 +332,17 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
     assert.equal((await ownerAfterOtherDisconnect.json()).connections.ozon.connected, true,
       "another user must not be able to disconnect the owner's marketplace");
 
+    const legacyRow = { name: "Legacy row without ID", market: "Wildberries", price: 100 };
+    await testPool.query("INSERT INTO user_products(user_id,data) VALUES($1,$2::jsonb)", [registrationData.user.id, JSON.stringify(legacyRow)]);
+    const migratedOnceResponse = await request("/api/account/data", { headers: { Cookie: "gpm_session=" + secondCookie } });
+    const migratedOnce = await migratedOnceResponse.json();
+    const migratedOnceRow = migratedOnce.products.find(item => item.name === legacyRow.name);
+    assert.match(migratedOnceRow.id, /^legacy:[0-9a-f]{16}$/, "legacy records must receive deterministic IDs");
+    const migratedAgainResponse = await request("/api/account/data", { headers: { Cookie: "gpm_session=" + secondCookie } });
+    const migratedAgain = await migratedAgainResponse.json();
+    assert.equal(migratedAgain.products.find(item => item.name === legacyRow.name).id, migratedOnceRow.id,
+      "legacy ID migration must remain stable across reads");
+
     const passwordUpdate = await request("/api/auth/password", {
       method: "PUT",
       headers: { ...originHeader, Cookie: "gpm_session=" + secondCookie },
@@ -389,16 +400,6 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
     });
     assert.equal(reusedCode.status, 400, "a recovery code must not be reusable");
 
-    const legacyRow = { name: "Legacy row without ID", market: "Wildberries", price: 100 };
-    await testPool.query("INSERT INTO user_products(user_id,data) VALUES($1,$2::jsonb)", [registrationData.user.id, JSON.stringify(legacyRow)]);
-    const migratedOnceResponse = await request("/api/account/data", { headers: { Cookie: "gpm_session=" + secondCookie } });
-    const migratedOnce = await migratedOnceResponse.json();
-    const migratedOnceRow = migratedOnce.products.find(item => item.name === legacyRow.name);
-    assert.match(migratedOnceRow.id, /^legacy:[0-9a-f]{16}$/, "legacy records must receive deterministic IDs");
-    const migratedAgainResponse = await request("/api/account/data", { headers: { Cookie: "gpm_session=" + secondCookie } });
-    const migratedAgain = await migratedAgainResponse.json();
-    assert.equal(migratedAgain.products.find(item => item.name === legacyRow.name).id, migratedOnceRow.id,
-      "legacy ID migration must remain stable across reads");
   } finally {
     await testPool?.end();
     child.kill("SIGTERM");
