@@ -42,7 +42,7 @@ footer{max-width:1080px;margin:22px auto 40px;padding:0 18px;color:#82909c;font-
 .pricing{margin:20px 0}.pricingIntro{color:var(--muted);margin:-8px 0 16px;font-size:13px}.priceGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.priceCard{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff}.priceCard h3{margin:0 0 5px;font-size:16px}.priceValue{font-size:25px;font-weight:850;letter-spacing:-.03em}.priceCard p{font-size:13px;color:var(--muted);margin:8px 0 0}.priceNote{font-size:12px;color:var(--muted);margin-top:12px}.legalLinks{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.legalLinks a{color:#315b43;text-decoration:none;font-weight:650}.legalLinks a:hover{text-decoration:underline}.serviceDescription{margin:0 0 16px;padding:14px;background:#f5f8fa;border:1px solid var(--line);border-radius:12px}.serviceDescription p{font-size:13px;color:var(--muted);margin:6px 0}.consentRow{display:flex;gap:9px;align-items:flex-start;max-width:680px;margin:12px 0;font-size:12px;color:var(--muted)}.consentRow input{width:auto;margin-top:4px}.siteDetails{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted)}.siteDetails p{margin:4px 0}
 @media(max-width:760px){.priceGrid{grid-template-columns:1fr}}
 .portfolioTable{width:100%;border-collapse:collapse;font-size:13px}.portfolioTable th,.portfolioTable td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.portfolioTable th{color:var(--muted);font-weight:700}.portfolioTableWrap{overflow-x:auto}.insightItem{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0;font-size:13px}.insightItem strong{display:block;margin-bottom:3px}.insightItem.warn{background:#fff8e8;border-color:#f2e3bd}.insightItem.good{background:#f2f7f4;border-color:#dcebe1}
-.accountPanel{margin:20px 0}.accountGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.accountActions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.accountMeta{font-size:13px;color:var(--muted);margin:8px 0}.accountStatus{font-size:13px;min-height:20px;margin-top:10px;color:var(--green)}.accountStatus.warn{color:#8a5b0b}@media(max-width:600px){.accountGrid{grid-template-columns:1fr}}
+textarea{width:100%;border:1px solid #d6e0e7;border-radius:10px;padding:12px 13px;font:inherit;color:var(--ink);background:white;min-height:110px;resize:vertical}.accountPanel{margin:20px 0}.accountGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.accountActions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.accountMeta{font-size:13px;color:var(--muted);margin:8px 0}.accountStatus{font-size:13px;min-height:20px;margin-top:10px;color:var(--green)}.accountStatus.warn{color:#8a5b0b}@media(max-width:600px){.accountGrid{grid-template-columns:1fr}}
 
 /* Android and narrow-screen hardening */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -187,16 +187,37 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 
 <section class="panel accountPanel" id="accountPanel" aria-labelledby="accountTitle">
 <h2 id="accountTitle">Аккаунт и облачная синхронизация</h2>
-<p class="recordsIntro">Вход и восстановление доступа по СМС. Если номер уже привязан, ты войдёшь в существующий аккаунт. Если номер новый, будет создан отдельный аккаунт. Если у тебя был прежний аккаунт без привязанного номера, сначала открой его с действующей сессией и привяжи телефон. Иначе прежние товары, история и подписка останутся в старом профиле.</p>
-<div class="accountGrid">
-<div class="field"><label id="smsPhoneLabel" for="smsPhone">Вход и регистрация по СМС</label><input id="smsPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+79991234567" maxlength="20"></div>
-<div class="field"><label for="smsCode">Код из СМС</label><input id="smsCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 цифр" maxlength="6"></div>
+<p class="recordsIntro">Регистрация и вход бесплатные: номер телефона + пароль. SMS не отправляются. Для восстановления используй одноразовые резервные коды, которые выдаются при регистрации. Сохрани их отдельно от телефона.</p>
+<div id="authControls">
+ <div class="accountGrid">
+  <div class="field"><label for="smsPhone">Номер телефона</label><input id="smsPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+79991234567" maxlength="20"></div>
+  <div class="field"><label for="smsCode">Пароль</label><input id="smsCode" type="password" autocomplete="current-password" placeholder="Не менее 10 символов" maxlength="128"></div>
+ </div>
+ <div class="accountActions">
+  <button id="requestSmsCode" type="button">Создать аккаунт</button>
+  <button id="verifySmsCode" type="button" class="secondary">Войти</button>
+ </div>
+ <div class="accountGrid" style="margin-top:14px">
+  <div class="field"><label for="recoveryCode">Резервный код восстановления</label><input id="recoveryCode" type="text" autocomplete="off" placeholder="Введи один из сохранённых кодов" maxlength="32"></div>
+  <div class="field"><label for="newPassword">Новый пароль</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="Не менее 10 символов" maxlength="128"></div>
+ </div>
+ <div class="accountActions"><button id="recoverAccount" type="button" class="secondary">Восстановить доступ</button></div>
+ <p class="accountMeta">Номер телефона используется как логин, но не подтверждается. Если введёшь чужой или ошибочный номер, восстановление будет возможно только по резервному коду.</p>
 </div>
-<div class="accountActions">
-<button id="requestSmsCode" type="button">Получить код по СМС</button>
-<button id="verifySmsCode" type="button" class="secondary">Подтвердить код и продолжить</button>
+<div id="accountSecurity" hidden>
+ <div class="accountGrid">
+  <div class="field"><label for="newAccountPassword">Установить или изменить пароль</label><input id="newAccountPassword" type="password" autocomplete="new-password" placeholder="Не менее 10 символов" maxlength="128"></div>
+ </div>
+ <div class="accountActions">
+  <button id="setAccountPassword" type="button">Сохранить новый пароль</button>
+  <button id="regenerateRecoveryCodes" type="button" class="secondary">Выпустить новые резервные коды</button>
+ </div>
 </div>
-<p class="accountMeta">Номер подтверждается одноразовым кодом. Повторный запрос доступен через минуту. Отправка СМС включится после подключения SMS-провайдера на сервере.</p>
+<div id="recoveryCodesPanel" hidden>
+ <p class="accountMeta"><b>Сохрани эти коды сейчас.</b> Каждый код одноразовый. Повторно посмотреть их нельзя. При выпуске новых кодов старые перестают работать.</p>
+ <textarea id="recoveryCodesDisplay" rows="4" readonly aria-label="Резервные коды восстановления"></textarea>
+ <div class="accountActions"><button id="copyRecoveryCodes" type="button" class="secondary">Скопировать коды</button></div>
+</div>
 <div class="accountActions"><button id="logoutAccount" type="button" class="secondary" hidden>Выйти</button><button id="syncAccount" type="button" class="secondary" hidden>Синхронизировать данные</button></div>
 <p id="accountMeta" class="accountMeta">Не выполнен вход. Локальные данные остаются на этом устройстве.</p>
 <div id="accountStatus" class="accountStatus" role="status" aria-live="polite"></div>
@@ -620,19 +641,15 @@ function updateAuthUI(){
  renderMarketplaceState();
  el('logoutAccount').hidden=!signedIn;
  el('syncAccount').hidden=!signedIn;
- const needsPhone=!signedIn||!accountUser?.phone;
- el('smsPhoneLabel').textContent=signedIn?'Привязать номер телефона к аккаунту':'Вход и регистрация по СМС';
- el('smsPhone').disabled=!needsPhone;
- el('smsCode').disabled=!needsPhone;
- el('requestSmsCode').hidden=!needsPhone;
- el('verifySmsCode').hidden=!needsPhone;
- el('requestSmsCode').textContent=signedIn?'Отправить код для привязки':'Получить код по СМС';
- el('verifySmsCode').textContent=signedIn?'Подтвердить и привязать номер':'Подтвердить код и продолжить';
+ el('authControls').hidden=signedIn;
+ el('accountSecurity').hidden=!signedIn;
+ el('smsPhone').disabled=signedIn;
+ el('smsCode').disabled=signedIn;
  el('accountMeta').textContent=signedIn
   ?'Выполнен вход: '+(accountUser.phone||'аккаунт')+'. Тариф: '+currentPlan.toUpperCase()+(accountExpiry?' · действует до '+new Date(accountExpiry).toLocaleDateString('ru-RU'):'')
-  :'Не выполнен вход. Регистрация, вход и восстановление доступа доступны по СМС.';
- document.querySelectorAll('[data-pay-plan]').forEach(button=>{button.disabled=!signedIn||!paymentsReady;button.title=!signedIn?'Сначала войди по СМС.':!paymentsReady?paymentConfigMessage:'Оформить подписку'});
- paymentStatus.textContent=!paymentsReady?paymentConfigMessage:!signedIn?'Войди по СМС, чтобы оформить подписку.':(subscriptionMessage||'Можно оформить подписку.');
+  :'Не выполнен вход. Регистрация и вход доступны по номеру телефона и паролю.';
+ document.querySelectorAll('[data-pay-plan]').forEach(button=>{button.disabled=!signedIn||!paymentsReady;button.title=!signedIn?'Сначала войди в аккаунт.':!paymentsReady?paymentConfigMessage:'Оформить подписку'});
+ paymentStatus.textContent=!paymentsReady?paymentConfigMessage:!signedIn?'Войди в аккаунт, чтобы оформить подписку.':(subscriptionMessage||'Можно оформить подписку.');
 }
 async function checkPaymentConfig(){
  try{
@@ -668,27 +685,66 @@ async function refreshSubscription(){
  recordsPanel.style.display='';renderRecords();
  updateAuthUI();updatePlanUI();loadMarketplaceConnections();
 }
-async function authenticateBySms(mode){
- const phone=el('smsPhone').value.trim();
- const code=el('smsCode').value.trim();
- const button=el(mode==='request'?'requestSmsCode':'verifySmsCode');
- button.disabled=true;
+function applyAuthResult(data, message){
+ accountUser=data.user;currentPlan=data.plan||'free';accountLimits=data.limits||PLAN_LIMITS[currentPlan]||PLAN_LIMITS.free;accountExpiry=data.expiresAt||null;
+ el('smsCode').value='';el('newPassword').value='';el('recoveryCode').value='';el('newAccountPassword').value='';
+ if(Array.isArray(data.recoveryCodes)&&data.recoveryCodes.length){
+  el('recoveryCodesDisplay').value=data.recoveryCodes.join('\n');
+  el('recoveryCodesPanel').hidden=false;
+ }
+ setStorageScope(accountUser?.id??null);
+ updateAuthUI();updatePlanUI();renderRecords();loadMarketplaceConnections();
+ setAccountStatus(message);
+}
+async function runAuthAction(buttonId, action){
+ const button=el(buttonId);button.disabled=true;
  try{
-  if(mode==='request'){
-   const data=await apiRequest(accountUser?'/api/auth/sms/link/request':'/api/auth/sms/request',{method:'POST',body:JSON.stringify({phone})});
-   setAccountStatus(data.message||'Запрос на отправку кода принят.');
+  const phone=el('smsPhone').value.trim();
+  const password=el('smsCode').value;
+  let data;
+  if(action==='register'){
+   data=await apiRequest('/api/auth/register',{method:'POST',body:JSON.stringify({phone,password})});
+   applyAuthResult(data,'Аккаунт создан. Сохрани резервные коды восстановления.');
+  }else if(action==='login'){
+   data=await apiRequest('/api/auth/login',{method:'POST',body:JSON.stringify({phone,password})});
+   applyAuthResult(data,'Вход выполнен.');
   }else{
-   const data=await apiRequest(accountUser?'/api/auth/sms/link/verify':'/api/auth/sms/verify',{method:'POST',body:JSON.stringify({phone,code})});
-   el('smsCode').value='';
-   accountUser=data.user;currentPlan=data.plan||'free';accountLimits=data.limits||PLAN_LIMITS[currentPlan]||PLAN_LIMITS.free;accountExpiry=data.expiresAt||null;
-   setAccountStatus('Номер подтверждён. Вход выполнен.');
-   await refreshSubscription();
+   data=await apiRequest('/api/auth/recover',{method:'POST',body:JSON.stringify({phone,recoveryCode:el('recoveryCode').value.trim(),newPassword:el('newPassword').value})});
+   applyAuthResult(data,'Доступ восстановлен. Сохрани новые резервные коды, старые больше не работают.');
   }
+  await refreshSubscription();
  }catch(error){setAccountStatus(error.message,true)}
  finally{button.disabled=false}
 }
-el('requestSmsCode').addEventListener('click',()=>authenticateBySms('request'));
-el('verifySmsCode').addEventListener('click',()=>authenticateBySms('verify'));
+el('requestSmsCode').addEventListener('click',()=>runAuthAction('requestSmsCode','register'));
+el('verifySmsCode').addEventListener('click',()=>runAuthAction('verifySmsCode','login'));
+el('recoverAccount').addEventListener('click',()=>runAuthAction('recoverAccount','recover'));
+el('setAccountPassword').addEventListener('click',async()=>{
+ const button=el('setAccountPassword');button.disabled=true;
+ try{
+  const data=await apiRequest('/api/auth/password',{method:'PUT',body:JSON.stringify({password:el('newAccountPassword').value})});
+  el('newAccountPassword').value='';
+  el('recoveryCodesDisplay').value=(data.recoveryCodes||[]).join('\n');
+  el('recoveryCodesPanel').hidden=false;
+  setAccountStatus('Пароль обновлён. Сохрани новые резервные коды, старые больше не работают.');
+ }catch(error){setAccountStatus(error.message,true)}
+ finally{button.disabled=false}
+});
+el('regenerateRecoveryCodes').addEventListener('click',async()=>{
+ const button=el('regenerateRecoveryCodes');button.disabled=true;
+ try{
+  const data=await apiRequest('/api/auth/recovery-codes',{method:'POST',body:'{}'});
+  el('recoveryCodesDisplay').value=(data.recoveryCodes||[]).join('\n');
+  el('recoveryCodesPanel').hidden=false;
+  setAccountStatus('Новые резервные коды созданы. Старые больше не работают.');
+ }catch(error){setAccountStatus(error.message,true)}
+ finally{button.disabled=false}
+});
+el('copyRecoveryCodes').addEventListener('click',async()=>{
+ const value=el('recoveryCodesDisplay').value;
+ try{await navigator.clipboard.writeText(value);setAccountStatus('Резервные коды скопированы. Сохрани их в надёжном месте.')}
+ catch{el('recoveryCodesDisplay').focus();el('recoveryCodesDisplay').select();setAccountStatus('Выделил коды. Скопируй их и сохрани отдельно.')}
+});
 el('logoutAccount').addEventListener('click',async()=>{
  el('logoutAccount').disabled=true;
  try{await apiRequest('/api/auth/logout',{method:'POST',body:'{}'});accountUser=null;currentPlan='free';accountLimits=PLAN_LIMITS.free;accountExpiry=null;setStorageScope(null);renderRecords();loadMarketplaceConnections();updateAuthUI();updatePlanUI();setAccountStatus('Вы вышли из аккаунта. Локальные данные этого профиля сохранены отдельно.');paymentStatus.textContent='Для оформления подписки войди в аккаунт.'}
