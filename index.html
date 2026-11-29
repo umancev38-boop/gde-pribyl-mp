@@ -205,6 +205,10 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
  <p class="accountMeta">Номер телефона используется как логин, но не подтверждается. Если введёшь чужой или ошибочный номер, восстановление будет возможно только по резервному коду.</p>
 </div>
 <div id="accountSecurity" hidden>
+ <div id="phoneLinkPanel" class="accountGrid" style="margin-bottom:14px">
+  <div class="field"><label for="accountPhone">Добавить номер телефона для входа</label><input id="accountPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+79991234567" maxlength="20"></div>
+  <div class="field" style="align-self:end"><button id="saveAccountPhone" type="button">Сохранить номер</button></div>
+ </div>
  <div class="accountGrid">
   <div class="field"><label for="newAccountPassword">Установить или изменить пароль</label><input id="newAccountPassword" type="password" autocomplete="new-password" placeholder="Не менее 10 символов" maxlength="128"></div>
  </div>
@@ -643,6 +647,8 @@ function updateAuthUI(){
  el('syncAccount').hidden=!signedIn;
  el('authControls').hidden=signedIn;
  el('accountSecurity').hidden=!signedIn;
+ el('phoneLinkPanel').hidden=Boolean(accountUser?.phone);
+ if(!accountUser?.phone) el('accountPhone').value=el('accountPhone').value||'';
  el('smsPhone').disabled=signedIn;
  el('smsCode').disabled=signedIn;
  el('accountMeta').textContent=signedIn
@@ -719,6 +725,17 @@ async function runAuthAction(buttonId, action){
 el('requestSmsCode').addEventListener('click',()=>runAuthAction('requestSmsCode','register'));
 el('verifySmsCode').addEventListener('click',()=>runAuthAction('verifySmsCode','login'));
 el('recoverAccount').addEventListener('click',()=>runAuthAction('recoverAccount','recover'));
+el('saveAccountPhone').addEventListener('click',async()=>{
+ const button=el('saveAccountPhone');button.disabled=true;
+ try{
+  const data=await apiRequest('/api/auth/phone',{method:'PUT',body:JSON.stringify({phone:el('accountPhone').value.trim()})});
+  accountUser={...accountUser,...data.user};
+  el('accountPhone').value='';
+  updateAuthUI();
+  setAccountStatus('Номер сохранён и используется как логин. SMS-подтверждение не выполняется.');
+ }catch(error){setAccountStatus(error.message,true)}
+ finally{button.disabled=false}
+});
 el('setAccountPassword').addEventListener('click',async()=>{
  const button=el('setAccountPassword');button.disabled=true;
  try{
