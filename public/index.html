@@ -90,7 +90,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <body>
 <header><div><div class="brand">ГДЕ ПРИБЫЛЬ <span>МП</span> (МАРКЕТПЛЕЙСОВ)</div><div class="tag">Инструмент продавца маркетплейсов</div></div><div class="tag">Калькулятор прибыли</div></header>
 <main>
-<section class="hero"><h1>Считай прибыль,<br>а не только оборот.</h1><p>Введи цену, закупку и расходы. Калькулятор покажет точную прибыль с одной продажи и маржинальность.</p></section>
+<section class="hero"><h1>Считай прибыль,<br>а не только оборот.</h1><p>Введи цену, закупку и расходы. Калькулятор покажет расчётную прибыль с одной продажи и маржинальность по введённым данным.</p></section>
 <div class="layout">
 <section class="panel">
 <h2>Параметры товара</h2>
@@ -175,7 +175,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <input id="wbStorageDays" type="number" min="0" step="1" value="0">
 </div>
 <div class="field">
-<label for="wbReturnReserve">Дополнительный резерв логистики, ₽</label>
+<label for="wbReturnReserve">Ожидаемые расходы на возвраты и брак на одну выкупленную единицу, ₽</label>
 <input id="wbReturnReserve" type="number" min="0" step="0.01" value="0">
 <span class="hint">Не включён в прямую доставку WB. Добавь сюда свою оценку обратной логистики/возвратов.</span>
 </div>
@@ -521,7 +521,7 @@ function applyWBTariffs(){
  const deliveryLiter=parseWBNumber(scheme==='fbo'?warehouse.boxDeliveryLiter:warehouse.boxDeliveryMarketplaceLiter);
  const storageBase=parseWBNumber(warehouse.boxStorageBase),storageLiter=parseWBNumber(warehouse.boxStorageLiter);
  const storageDays=Math.max(0,Math.floor(parseWBNumber(el('wbStorageDays').value)));
- const logistics=deliveryBase+extraLiters*deliveryLiter+parseWBNumber(el('wbReturnReserve').value);
+ const logistics=deliveryBase+extraLiters*deliveryLiter;\n  const returnReserve=parseWBNumber(el('wbReturnReserve').value);
  const storage=(storageBase+extraLiters*storageLiter)*storageDays;
  if(!(commission>0)){setWBStatus('Для выбранной категории не найдено значение комиссии '+(scheme==='fbo'?'kgvpMarketplace':'kgvpSupplier')+'. Выбери другую категорию или проверь выгрузку.',true);return}
  el('commission').value=commission.toString();
@@ -529,7 +529,7 @@ function applyWBTariffs(){
  el('storage').value=storage.toFixed(2);
  calc();
  const coefficient=scheme==='fbo'?warehouse.boxDeliveryCoefExpr:warehouse.boxDeliveryMarketplaceCoefExpr;
- setWBStatus('Подставлено: комиссия '+commission+'%; склад «'+(warehouse.warehouseName||'без названия')+'»; доставка '+money(logistics)+'; хранение '+money(storage)+'. Объём '+liters+' л, хранение '+storageDays+' дн. Коэффициент WB '+(coefficient??'не указан')+'% уже учтён в тарифных ставках по документации API. Проверь остальные расходы и нажми «Сохранить товар», если нужно.',false);
+ setWBStatus('Подставлено: комиссия '+commission+'%; склад «'+(warehouse.warehouseName||'без названия')+'»; прямая доставка '+money(logistics)+'; резерв возвратов/брака '+money(returnReserve)+' на выкупленную единицу; хранение '+money(storage)+'. Резерв переносится в отдельную статью расходов и не смешивается с прямой логистикой. Он не рассчитывается автоматически по проценту выкупа или возвратов. Объём '+liters+' л, хранение '+storageDays+' дн. Коэффициент WB '+(coefficient??'не указан')+'% уже учтён в тарифных ставках по документации API. Проверь остальные расходы и нажми «Сохранить товар», если нужно.',false);
 }
 el('commissionFile').addEventListener('change',()=>loadWBJson('commissionFile','commission'));
 el('boxFile').addEventListener('change',()=>loadWBJson('boxFile','box'));
