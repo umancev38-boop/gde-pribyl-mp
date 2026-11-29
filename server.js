@@ -3,6 +3,9 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { Readable } from "node:stream";
+import { createGzip } from "node:zlib";
+import { pipeline } from "node:stream/promises";
 import { PLAN_ENTITLEMENTS, normalizePlanCode, isWithinPlanLimits } from "./lib/entitlements.js";
 import { MarketplaceApiError, parseEncryptionKey, encryptCredentials, decryptCredentials, normalizeMarketplaceCredentials, fetchMarketplaceSnapshot } from "./lib/marketplaces.js";
 
@@ -561,6 +564,63 @@ app.put("/api/auth/phone", rateLimit({ max: 5, windowMs: 600000 }), requireUser,
 app.get("/api/auth/me",rateLimit({ max: 60 }),requireUser,async(req,res)=>{
   res.setHeader("Cache-Control","no-store, private");
   res.json({user:{...req.user,...authUserPayload(req.user)},...await accountPlan(req.user.id)});
+});
+
+// Temporary, token-protected logical backup. Remove BACKUP_EXPORT_TOKEN after export.
+function quoteBackupIdentifier(value) {
+  return '"' + String(value).replace(/"/g, '""') + '"';
+}
+app.get("/api/internal/backup/export/:token", async (req,res)=>{
+  const expected=String(process.env.BACKUP_EXPORT_TOKEN||"");
+  const supplied=String(req.params.token||"");
+  if(expected.length<48 || supplied.length!==expected.length ||
+     !crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(supplied))) {
+    return res.sendStatus(404);
+  }
+  if(!pool) return res.status(503).json({error:"Database is unavailable."});
+  let client;
+  try {
+    client=await pool.connect();
+    const exportedAt=new Date().toISOString();
+    const stamp=exportedAt.replace(/[:.]/g,"-");
+    res.status(200);
+    res.setHeader("Content-Type","application/gzip");
+    res.setHeader("Content-Disposition",'attachment; filename="gde-pribyl-mp-backup-'+stamp+'.jsonl.gz"');
+    res.setHeader("Cache-Control","no-store, no-cache, private, max-age=0");
+    res.setHeader("X-Content-Type-Options","nosniff");
+    const backupStream=async function*(){
+      let transactionOpen=false;
+      try {
+        await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+        transactionOpen=true;
+        const dbInfo=await client.query("SELECT current_database() AS database_name,current_setting('server_version') AS postgres_version");
+        const tables=await client.query("SELECT c.oid::text AS oid,c.relname AS table_name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p') ORDER BY c.relname");
+        const sequences=await client.query("SELECT schemaname,sequencename,data_type,start_value,min_value,max_value,increment_by,cycle,cache_size,last_value FROM pg_sequences WHERE schemaname='public' ORDER BY sequencename");
+        yield JSON.stringify({type:"manifest",format:"gde-pribyl-mp-logical-backup",version:1,exportedAt,database:dbInfo.rows[0],tableCount:tables.rowCount,sequenceCount:sequences.rowCount})+"\n";
+        for(const table of tables.rows) {
+          const columns=await client.query("SELECT a.attname AS name,format_type(a.atttypid,a.atttypmod) AS data_type,a.attnotnull AS not_null,pg_get_expr(ad.adbin,ad.adrelid) AS column_default,a.attidentity AS identity_generation,a.attgenerated AS generated FROM pg_attribute a LEFT JOIN pg_attrdef ad ON ad.adrelid=a.attrelid AND ad.adnum=a.attnum WHERE a.attrelid=$1::oid AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum",[table.oid]);
+          const constraints=await client.query("SELECT conname AS name,contype AS type,pg_get_constraintdef(oid,true) AS definition FROM pg_constraint WHERE conrelid=$1::oid ORDER BY conname",[table.oid]);
+          const indexes=await client.query("SELECT i.indexname AS name,i.indexdef AS definition FROM pg_indexes i WHERE i.schemaname='public' AND i.tablename=$1 AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid=$2::oid AND c.conname=i.indexname) ORDER BY i.indexname",[table.table_name,table.oid]);
+          const rows=await client.query("SELECT COUNT(*)::text AS row_count,COALESCE(json_agg(to_jsonb(t))::text,'[]') AS rows FROM "+quoteBackupIdentifier(table.table_name)+" t");
+          yield '{"type":"table","name":'+JSON.stringify(table.table_name)+',"columns":'+JSON.stringify(columns.rows)+',"constraints":'+JSON.stringify(constraints.rows)+',"indexes":'+JSON.stringify(indexes.rows)+',"rowCount":'+rows.rows[0].row_count+',"rows":'+rows.rows[0].rows+"}\n";
+        }
+        yield JSON.stringify({type:"sequences",items:sequences.rows})+"\n";
+        await client.query("COMMIT");
+        transactionOpen=false;
+        yield JSON.stringify({type:"complete",exportedAt,tableCount:tables.rowCount})+"\n";
+      } catch(error) {
+        if(transactionOpen) await client.query("ROLLBACK").catch(()=>{});
+        throw error;
+      } finally {
+        client.release();
+      }
+    };
+    await pipeline(Readable.from(backupStream()),createGzip({level:9}),res);
+  } catch(error) {
+    console.error("Protected database export failed:",error.message);
+    if(!res.headersSent) return res.status(500).json({error:"Database export failed."});
+    res.destroy(error);
+  }
 });
 
 // Read-only owner dashboard summary. No customer PII, credentials, or payment secrets.
