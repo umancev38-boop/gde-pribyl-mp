@@ -25,6 +25,6 @@ test("copied calculation exposes buyout and return assumptions separately", () =
 });
 
 test("reset action clearly communicates that all calculator fields are cleared", () => {
-  assert.match(html, /id="reset"[^>]*>Очистить все поля</);
+  assert.match(html, /id="reset"[^>]*>Сбросить пример</);
   assert.match(html, /function resetExample\(\)[\s\S]*?field\.value=''/);
 });
