@@ -25,6 +25,7 @@ h2{font-size:19px;margin:0 0 18px}.fields{display:grid;grid-template-columns:1fr
 .metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#f5f8fa;border-radius:12px;padding:13px}.metric span{display:block;color:var(--muted);font-size:12px}.metric strong{font-size:18px}.breakdown{margin-top:18px}.line{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.line:last-child{border:0}.line span{color:var(--muted)}
 .note{margin-top:18px;padding:13px 14px;background:#fff8e8;border:1px solid #f2e3bd;border-radius:12px;color:#70551c;font-size:12px}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.backup{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.backup p{font-size:12px;color:var(--muted);margin:0 0 10px}.fileButton{display:inline-flex;align-items:center;background:#edf2f5;color:#26394b;border-radius:10px;padding:11px 15px;font-weight:700;font-size:14px;cursor:pointer}.status{font-size:12px;color:var(--green);min-height:18px;margin-top:8px}button{border:0;border-radius:10px;padding:11px 15px;font-weight:700;cursor:pointer;background:var(--green);color:white}button.secondary{background:#edf2f5;color:#26394b}
+button:disabled{opacity:.48;cursor:not-allowed}button.auth-ready{background:var(--green);color:white;box-shadow:0 0 0 3px #16865324}
 .records{margin-top:20px}.recordsIntro{margin:-8px 0 16px;color:var(--muted);font-size:13px}.recordsGrid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.records h3{font-size:15px;margin:0 0 10px}.recordList{display:grid;gap:9px}.record{border:1px solid var(--line);border-radius:12px;padding:11px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px}.record strong{display:block;font-size:14px}.record small{display:block;color:var(--muted);font-size:12px}.recordActions{display:flex;gap:6px;flex-shrink:0}.recordActions button{padding:7px 9px;font-size:12px}.empty{color:var(--muted);font-size:13px;margin:0;padding:10px 0}.record button.delete{background:#fff0f0;color:#a52a2a}
 footer{max-width:1080px;margin:22px auto 40px;padding:0 18px;color:#82909c;font-size:12px}
 @media(max-width:760px){main{margin-top:25px}.layout{grid-template-columns:1fr}.fields{grid-template-columns:1fr 1fr}.panel{padding:18px}.recordsGrid{grid-template-columns:1fr}}
@@ -195,7 +196,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
  </div>
  <div class="accountActions">
   <button id="requestSmsCode" type="button">Создать аккаунт</button>
-  <button id="verifySmsCode" type="button" class="secondary">Войти</button>
+  <button id="verifySmsCode" type="button" class="secondary" disabled>Войти</button>
  </div>
  <div class="accountGrid" style="margin-top:14px">
   <div class="field"><label for="recoveryCode">Резервный код восстановления</label><input id="recoveryCode" type="text" autocomplete="off" placeholder="Введи один из сохранённых кодов" maxlength="32"></div>
@@ -724,6 +725,21 @@ async function runAuthAction(buttonId, action){
 el('requestSmsCode').addEventListener('click',()=>runAuthAction('requestSmsCode','register'));
 el('verifySmsCode').addEventListener('click',()=>runAuthAction('verifySmsCode','login'));
 el('recoverAccount').addEventListener('click',()=>runAuthAction('recoverAccount','recover'));
+function updateAuthButtonStates(){
+ const phone=el('smsPhone').value.trim();
+ const digits=phone.replace(/\D/g,'');
+ const validPhone=/^\+?[0-9 ()-]+$/.test(phone)&&digits.length>=10&&digits.length<=15;
+ const validPassword=el('smsCode').value.length>=10&&el('smsCode').value.length<=128;
+ const ready=validPhone&&validPassword;
+ const login=el('verifySmsCode'),register=el('requestSmsCode');
+ login.disabled=!ready;login.classList.toggle('auth-ready',ready);
+ register.disabled=!ready;register.classList.toggle('auth-ready',ready);
+ const recoveryReady=validPhone&&el('recoveryCode').value.trim().length>=8&&el('newPassword').value.length>=10&&el('newPassword').value.length<=128;
+ el('recoverAccount').disabled=!recoveryReady;
+ el('recoverAccount').classList.toggle('auth-ready',recoveryReady);
+}
+['smsPhone','smsCode','recoveryCode','newPassword'].forEach(id=>el(id).addEventListener('input',updateAuthButtonStates));
+updateAuthButtonStates();
 el('saveAccountPhone').addEventListener('click',async()=>{
  const button=el('saveAccountPhone');button.disabled=true;
  try{
