@@ -8,7 +8,7 @@ test("backup version is bumped and legacy backups remain importable", () => {
   assert.match(html, /const BACKUP_VERSION=3/);
   assert.match(html, /\[1,2,BACKUP_VERSION\]\.includes\(data\.backupVersion\)/);
   assert.match(html, /const legacyOptional=\['marketplaceAcquiring','marketplaceDelivery',\.\.\.\(data\.backupVersion<3\?\['buyoutRate','returnCostPerNonBuyout'\]:\[\]\)\]/);
-  assert.match(html, /const migrateRows=rows=>rows\.map\(item=>\(\.\.\.item,values:\{marketplaceAcquiring:'0',marketplaceDelivery:'0',buyoutRate:'100',returnCostPerNonBuyout:'0',\.\.\.item\.values\}\}\)\)/);
+  assert.ok(html.includes("const migrateRows=rows=>rows.map(item=>({...item,values:{marketplaceAcquiring:'0',marketplaceDelivery:'0',buyoutRate:'100',returnCostPerNonBuyout:'0',...item.values}}));"));
   assert.match(html, /JSON\.stringify\(migratedProducts\)/);
   assert.match(html, /JSON\.stringify\(migratedHistory\)/);
 });
