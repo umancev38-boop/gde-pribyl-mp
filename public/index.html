@@ -43,7 +43,8 @@ footer{max-width:1080px;margin:22px auto 40px;padding:0 18px;color:#82909c;font-
 .pricing{margin:20px 0}.pricingIntro{color:var(--muted);margin:-8px 0 16px;font-size:13px}.priceGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.priceCard{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff}.priceCard h3{margin:0 0 5px;font-size:16px}.priceValue{font-size:25px;font-weight:850;letter-spacing:-.03em}.priceCard p{font-size:13px;color:var(--muted);margin:8px 0 0}.priceNote{font-size:12px;color:var(--muted);margin-top:12px}.legalLinks{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.legalLinks a{color:#315b43;text-decoration:none;font-weight:650}.legalLinks a:hover{text-decoration:underline}.serviceDescription{margin:0 0 16px;padding:14px;background:#f5f8fa;border:1px solid var(--line);border-radius:12px}.serviceDescription p{font-size:13px;color:var(--muted);margin:6px 0}.consentRow{display:flex;gap:9px;align-items:flex-start;max-width:680px;margin:12px 0;font-size:12px;color:var(--muted)}.consentRow input{width:auto;margin-top:4px}.siteDetails{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted)}.siteDetails p{margin:4px 0}
 @media(max-width:760px){.priceGrid{grid-template-columns:1fr}}
 .portfolioTable{width:100%;border-collapse:collapse;font-size:13px}.portfolioTable th,.portfolioTable td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.portfolioTable th{color:var(--muted);font-weight:700}.portfolioTableWrap{overflow-x:auto}.insightItem{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0;font-size:13px}.insightItem strong{display:block;margin-bottom:3px}.insightItem.warn{background:#fff8e8;border-color:#f2e3bd}.insightItem.good{background:#f2f7f4;border-color:#dcebe1}
-textarea{width:100%;border:1px solid #d6e0e7;border-radius:10px;padding:12px 13px;font:inherit;color:var(--ink);background:white;min-height:110px;resize:vertical}.accountPanel{margin:20px 0}.accountGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.accountActions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.accountMeta{font-size:13px;color:var(--muted);margin:8px 0}.accountStatus{font-size:13px;min-height:20px;margin-top:10px;color:var(--green)}.accountStatus.warn{color:#8a5b0b}@media(max-width:600px){.accountGrid{grid-template-columns:1fr}}
+textarea{width:100%;border:1px solid #d6e0e7;border-radius:10px;padding:12px 13px;font:inherit;color:var(--ink);background:white;min-height:110px;resize:vertical}.accountPanel{margin:20px 0}.accountGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.accountActions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.accountMeta{font-size:13px;color:var(--muted);margin:8px 0}.accountStatus{font-size:13px;min-height:20px;margin-top:10px;color:var(--green)}.accountStatus.warn{color:#8a5b0b}
+.ownerPanel{margin-top:14px;padding:14px;border:1px solid #cfe5d8;border-radius:12px;background:#f5faf7}.ownerGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}.ownerMetric{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px}.ownerMetric span{display:block;color:var(--muted);font-size:12px}.ownerMetric strong{font-size:20px}@media(max-width:600px){.ownerGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.accountGrid{grid-template-columns:1fr}}
 
 /* Android and narrow-screen hardening */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -225,6 +226,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 </div>
 <div class="accountActions"><button id="logoutAccount" type="button" class="secondary" hidden>Выйти</button><button id="syncAccount" type="button" class="secondary" hidden>Синхронизировать данные</button></div>
 <p id="accountMeta" class="accountMeta">Не выполнен вход. Локальные данные остаются на этом устройстве.</p>
+<div id="ownerPanel" class="ownerPanel" hidden><h3 style="margin:0 0 6px">Панель владельца</h3><p class="accountMeta">Защищённая сводка проекта. Доступна только аккаунту владельца.</p><div class="ownerGrid"><div class="ownerMetric"><span>Аккаунты</span><strong id="ownerUsers">—</strong></div><div class="ownerMetric"><span>Платежи</span><strong id="ownerPayments">—</strong></div><div class="ownerMetric"><span>Оплачено</span><strong id="ownerPaid">—</strong></div><div class="ownerMetric"><span>Активные подписки</span><strong id="ownerSubscriptions">—</strong></div><div class="ownerMetric"><span>Подключения маркетплейсов</span><strong id="ownerIntegrations">—</strong></div></div><div class="accountActions"><button id="refreshOwnerOverview" type="button" class="secondary">Обновить сводку</button></div><p id="ownerStatus" class="accountStatus" role="status" aria-live="polite"></p></div>
 <div id="accountStatus" class="accountStatus" role="status" aria-live="polite"></div>
 </section>
 
@@ -642,6 +644,7 @@ function setAccountStatus(message,warn=false){
 }
 function updateAuthUI(){
  const signedIn=Boolean(accountUser);
+ el('ownerPanel').hidden=!Boolean(accountUser?.isOwner);
  renderMarketplaceState();
  el('logoutAccount').hidden=!signedIn;
  el('syncAccount').hidden=!signedIn;
@@ -675,6 +678,23 @@ async function checkPaymentConfig(){
  }
  updateAuthUI();
 }
+async function refreshOwnerOverview(){
+ const panel=el('ownerPanel');
+ if(!accountUser?.isOwner){panel.hidden=true;return}
+ panel.hidden=false;
+ const status=el('ownerStatus');status.textContent='Загружаем защищённую сводку…';status.className='accountStatus';
+ try{
+  const data=await apiRequest('/api/admin/overview');
+  if(!accountUser?.isOwner)return;
+  el('ownerUsers').textContent=String(data.users??'—');
+  el('ownerPayments').textContent=String(data.payments?.total??'—');
+  el('ownerPaid').textContent=String(data.payments?.paid??'—');
+  el('ownerSubscriptions').textContent=String(data.activeSubscriptions??'—');
+  el('ownerIntegrations').textContent=String(data.marketplaceIntegrations??'—');
+  status.textContent='Сводка обновлена.';
+ }catch(error){status.textContent='Не удалось загрузить сводку: '+error.message;status.className='accountStatus warn'}
+}
+el('refreshOwnerOverview').addEventListener('click',refreshOwnerOverview);
 async function refreshSubscription(){
  try{
   const data=await apiRequest('/api/auth/me');
@@ -690,6 +710,7 @@ async function refreshSubscription(){
  setStorageScope(accountUser?.id??null);
  recordsPanel.style.display='';renderRecords();
  updateAuthUI();updatePlanUI();loadMarketplaceConnections();
+ await refreshOwnerOverview();
 }
 function applyAuthResult(data, message){
  accountUser=data.user;currentPlan=data.plan||'free';accountLimits=data.limits||PLAN_LIMITS[currentPlan]||PLAN_LIMITS.free;accountExpiry=data.expiresAt||null;
