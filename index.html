@@ -757,9 +757,10 @@ el('verifySmsCode').addEventListener('click',()=>runAuthAction('verifySmsCode','
 el('recoverAccount').addEventListener('click',()=>runAuthAction('recoverAccount','recover'));
 function normalizePhoneInput(){
  const field=el('smsPhone');
- let digits=field.value.replace(/\\D/g,'');
+ let digits=field.value.replace(/\D/g,'');
+ // Remove the country prefix already supplied by the field, including duplicate +7 prefixes.
  if(digits.startsWith('8')&&digits.length>=11) digits=digits.slice(1);
- else if(digits.startsWith('7')&&digits.length>=11) digits=digits.slice(1);
+ while(digits.startsWith('7')) digits=digits.slice(1);
  digits=digits.slice(0,10);
  const next='+7'+digits;
  if(field.value!==next){field.value=next;try{field.setSelectionRange(next.length,next.length)}catch{}}
