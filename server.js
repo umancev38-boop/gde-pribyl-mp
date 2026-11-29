@@ -75,8 +75,8 @@ function rateLimit({ windowMs = RATE_LIMIT_WINDOW_MS, max = RATE_LIMIT_MAX } = {
 
 const PORT = Number(process.env.PORT || 3000);
 const SITE_URL = process.env.SITE_URL || "https://gde-pribyl-mp.onrender.com";
-const SMSC_API_KEY = process.env.SMSC_API_KEY || "";
-const SMSC_SENDER = process.env.SMSC_SENDER || "";
+
+
 const MERCHANT_LOGIN = process.env.ROBOKASSA_MERCHANT_LOGIN || "";
 const PASSWORD_1 = process.env.ROBOKASSA_PASSWORD_1 || "";
 const PASSWORD_2 = process.env.ROBOKASSA_PASSWORD_2 || "";
@@ -165,7 +165,13 @@ async function initDb() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE users ALTER COLUMN email DROP NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS users_phone_unique_idx ON users(phone) WHERE phone IS NOT NULL;
-    CREATE TABLE IF NOT EXISTS phone_auth_codes (phone TEXT PRIMARY KEY, code_hash TEXT NOT NULL, code_salt TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+    CREATE TABLE IF NOT EXISTS user_recovery_codes (
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      code_hash TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_id, code_hash)
+    );
+    CREATE INDEX IF NOT EXISTS user_recovery_codes_user_idx ON user_recovery_codes(user_id);
     CREATE TABLE IF NOT EXISTS user_sessions (
       token_hash TEXT PRIMARY KEY,
       user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -287,24 +293,13 @@ function normalizePhone(value) {
   const digits=raw.replace(/\D/g,"");
   return digits.length>=10&&digits.length<=15?digits:"";
 }
-async function sendSmsCode(phone,code) {
-  if(!SMSC_API_KEY) throw new Error("SMS provider is not configured");
-  const body=new URLSearchParams({apikey:SMSC_API_KEY,phones:phone,mes:`Код входа Где прибыль: ${code}. Никому его не сообщай.`,fmt:"3",charset:"utf-8"});
-  if(SMSC_SENDER) body.set("sender",SMSC_SENDER);
-  const response=await fetch("https://smsc.ru/sys/send.php",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
-  let result={};
-  try { result=await response.json(); } catch { throw new Error("SMS provider returned an invalid response"); }
-  if(!response.ok||result.error||result.error_code||!result.id) {
-    console.error("SMS provider rejected message:",response.status,JSON.stringify(result).slice(0,400));
-    throw new Error("SMS provider request failed");
-  }
-}
+
 async function requireUser(req,res,next) {
   if(!pool) return res.status(503).json({error:"База данных не настроена."});
   try {
     const token=cookieValue(req,SESSION_COOKIE);
     if(!token||token.length>128) return res.status(401).json({error:"Войди в аккаунт, чтобы продолжить."});
-    const result=await pool.query(`SELECT u.id,u.email,u.phone FROM user_sessions s JOIN users u ON u.id=s.user_id
+    const result=await pool.query(`SELECT u.id,u.email,u.phone,u.phone_verified FROM user_sessions s JOIN users u ON u.id=s.user_id
       WHERE s.token_hash=$1 AND s.expires_at>NOW() LIMIT 1`,[hashToken(token)]);
     if(!result.rowCount) return res.status(401).json({error:"Сессия завершена. Войди снова."});
     req.user=result.rows[0]; next();
@@ -318,121 +313,205 @@ async function accountPlan(userId) {
   const plan=normalizePlanCode(result.rows[0]?.plan_code);
   return {plan,expiresAt:result.rows[0]?.expires_at||null,limits:PLAN_ENTITLEMENTS[plan]};
 }
-app.post("/api/auth/sms/request",rateLimit({max:4,windowMs:600000}),sameOrigin,async(req,res)=>{
-  const phone=normalizePhone(req.body?.phone);
-  if(!phone) return res.status(400).json({error:"Укажи номер телефона в международном формате, например +79991234567."});
-  if(!SMSC_API_KEY) return res.status(503).json({error:"Отправка СМС пока не подключена на сервере. Код регистрации уже подготовлен."});
-  const code=String(crypto.randomInt(100000,1000000));
-  const salt=crypto.randomBytes(16).toString("hex");
-  const codeHash=crypto.createHash("sha256").update(salt+":"+code).digest("hex");
-  const client=await pool.connect();
+function validPassword(value) {
+  return typeof value === "string" && value.length >= 10 && value.length <= 128;
+}
+function recoveryCodeHash(value) {
+  const normalized = String(value || "").toUpperCase().replace(/[\s-]/g, "");
+  return crypto.createHash("sha256").update(normalized, "utf8").digest("hex");
+}
+async function replaceRecoveryCodes(userId, db = pool) {
+  const codes = Array.from({ length: 8 }, () => crypto.randomBytes(9).toString("base64url").toUpperCase());
+  const hashes = codes.map(recoveryCodeHash);
+  await db.query("DELETE FROM user_recovery_codes WHERE user_id=$1", [userId]);
+  await db.query(
+    "INSERT INTO user_recovery_codes(user_id,code_hash) SELECT $1,value FROM unnest($2::text[]) AS value",
+    [userId, hashes]
+  );
+  return codes;
+}
+function authUserPayload(user) {
+  return { id: user.id, email: user.email || null, phone: user.phone, phoneVerified: Boolean(user.phone_verified) };
+}
+function authValidationError(res, phone, password) {
+  if (!phone) {
+    res.status(400).json({ error: "Укажи корректный номер телефона: от 10 до 15 цифр, можно с +." });
+    return true;
+  }
+  if (!validPassword(password)) {
+    res.status(400).json({ error: "Пароль должен содержать от 10 до 128 символов." });
+    return true;
+  }
+  return false;
+}
+
+app.post("/api/auth/register", rateLimit({ max: 5, windowMs: 600000 }), sameOrigin, async (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  const password = req.body?.password;
+  if (authValidationError(res, phone, password)) return;
+  const salt = crypto.randomBytes(16).toString("hex");
+  const passwordHash = await derivePassword(password, salt);
+  const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[phone]);
-    const previous=await client.query("SELECT last_sent_at FROM phone_auth_codes WHERE phone=$1 FOR UPDATE",[phone]);
-    if(previous.rowCount&&Date.now()-new Date(previous.rows[0].last_sent_at).getTime()<60000) {
+    const created = await client.query(
+      "INSERT INTO users(email,phone,phone_verified,password_salt,password_hash,email_verified) VALUES(NULL,$1,FALSE,$2,$3,TRUE) RETURNING id,email,phone,phone_verified",
+      [phone, salt, passwordHash]
+    );
+    const user = created.rows[0];
+    const recoveryCodes = await replaceRecoveryCodes(user.id, client);
+    const sessionToken = await createUserSession(user.id, client);
+    await client.query("COMMIT");
+    sessionCookie(res, sessionToken);
+    return res.status(201).json({
+      user: authUserPayload(user),
+      ...await accountPlan(user.id),
+      recoveryCodes
+    });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    if (error.code === "23505") return res.status(409).json({ error: "Аккаунт с таким номером уже существует. Войди или восстанови доступ по резервному коду." });
+    console.error("Account registration failed:", error.message);
+    return res.status(500).json({ error: "Не удалось создать аккаунт. Попробуй позже." });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/auth/login", rateLimit({ max: 10, windowMs: 600000 }), sameOrigin, async (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  const password = req.body?.password;
+  if (!phone || !validPassword(password)) return res.status(400).json({ error: "Проверь номер телефона и пароль." });
+  try {
+    const found = await pool.query(
+      "SELECT id,email,phone,phone_verified,password_salt,password_hash FROM users WHERE phone=$1 LIMIT 1",
+      [phone]
+    );
+    if (!found.rowCount) {
+      await derivePassword(password, "gpm-login-timing-salt");
+      return res.status(401).json({ error: "Неверный номер телефона или пароль." });
+    }
+    const user = found.rows[0];
+    const candidate = await derivePassword(password, user.password_salt);
+    if (!safeEqual(candidate, user.password_hash)) {
+      return res.status(401).json({ error: "Неверный номер телефона или пароль." });
+    }
+    const sessionToken = await createUserSession(user.id);
+    sessionCookie(res, sessionToken);
+    return res.json({ user: authUserPayload(user), ...await accountPlan(user.id) });
+  } catch (error) {
+    console.error("Account login failed:", error.message);
+    return res.status(500).json({ error: "Не удалось выполнить вход. Попробуй позже." });
+  }
+});
+
+app.post("/api/auth/recover", rateLimit({ max: 5, windowMs: 600000 }), sameOrigin, async (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  const recoveryCode = String(req.body?.recoveryCode || "");
+  const newPassword = req.body?.newPassword;
+  if (!phone || recoveryCode.length < 8 || recoveryCode.length > 32 || !validPassword(newPassword)) {
+    return res.status(400).json({ error: "Проверь номер, резервный код и новый пароль (не менее 10 символов)." });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query(
+      "SELECT id,email,phone,phone_verified FROM users WHERE phone=$1 FOR UPDATE",
+      [phone]
+    );
+    if (!found.rowCount) {
       await client.query("ROLLBACK");
-      return res.status(429).json({error:"Код уже отправлялся. Подожди минуту перед повторным запросом."});
+      return res.status(400).json({ error: "Неверный номер или резервный код." });
     }
-    await client.query("INSERT INTO phone_auth_codes(phone,code_hash,code_salt,expires_at,attempts,last_sent_at,created_at) VALUES($1,$2,$3,NOW()+make_interval(mins => 5),0,NOW(),NOW()) ON CONFLICT(phone) DO UPDATE SET code_hash=EXCLUDED.code_hash,code_salt=EXCLUDED.code_salt,expires_at=EXCLUDED.expires_at,attempts=0,last_sent_at=NOW(),created_at=NOW()",[phone,codeHash,salt]);
+    const user = found.rows[0];
+    const code = await client.query(
+      "SELECT code_hash FROM user_recovery_codes WHERE user_id=$1 AND code_hash=$2 FOR UPDATE",
+      [user.id, recoveryCodeHash(recoveryCode)]
+    );
+    if (!code.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "Неверный номер или резервный код." });
+    }
+    const salt = crypto.randomBytes(16).toString("hex");
+    const passwordHash = await derivePassword(newPassword, salt);
+    await client.query("UPDATE users SET password_salt=$1,password_hash=$2 WHERE id=$3", [salt, passwordHash, user.id]);
+    const recoveryCodes = await replaceRecoveryCodes(user.id, client);
+    await client.query("DELETE FROM user_sessions WHERE user_id=$1", [user.id]);
+    const sessionToken = await createUserSession(user.id, client);
     await client.query("COMMIT");
-    await sendSmsCode(phone,code);
-    return res.json({ok:true,message:"Если номер доступен, СМС с кодом отправлено. Код действует 5 минут."});
-  } catch(error) {
-    await client.query("ROLLBACK").catch(()=>{});
-    await pool.query("DELETE FROM phone_auth_codes WHERE phone=$1 AND code_hash=$2",[phone,codeHash]).catch(()=>{});
-    console.error("SMS code request failed:",error.message);
-    return res.status(503).json({error:"Не удалось отправить СМС. Проверь номер или попробуй позже."});
-  } finally { client.release(); }
+    sessionCookie(res, sessionToken);
+    return res.json({ user: authUserPayload(user), ...await accountPlan(user.id), recoveryCodes });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Account recovery failed:", error.message);
+    return res.status(500).json({ error: "Не удалось восстановить доступ. Попробуй позже." });
+  } finally {
+    client.release();
+  }
 });
-app.post("/api/auth/sms/verify",rateLimit({max:8,windowMs:600000}),sameOrigin,async(req,res)=>{
-  const phone=normalizePhone(req.body?.phone);
-  const code=String(req.body?.code||"").trim();
-  if(!phone||!/^[0-9]{6}$/.test(code)) return res.status(400).json({error:"Проверь номер телефона и шестизначный код."});
-  const client=await pool.connect();
+
+app.put("/api/auth/password", rateLimit({ max: 5, windowMs: 600000 }), requireUser, sameOrigin, async (req, res) => {
+  const password = req.body?.password;
+  if (!validPassword(password)) return res.status(400).json({ error: "Пароль должен содержать от 10 до 128 символов." });
+  const client = await pool.connect();
+  try {
+    const salt = crypto.randomBytes(16).toString("hex");
+    const passwordHash = await derivePassword(password, salt);
+    await client.query("BEGIN");
+    await client.query("UPDATE users SET password_salt=$1,password_hash=$2 WHERE id=$3", [salt, passwordHash, req.user.id]);
+    const token = cookieValue(req, SESSION_COOKIE);
+    await client.query("DELETE FROM user_sessions WHERE user_id=$1 AND token_hash<>$2", [req.user.id, hashToken(token)]);
+    const recoveryCodes = await replaceRecoveryCodes(req.user.id, client);
+    await client.query("COMMIT");
+    res.setHeader("Cache-Control", "no-store, private");
+    return res.json({ saved: true, recoveryCodes });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Account password update failed:", error.message);
+    return res.status(500).json({ error: "Не удалось обновить пароль." });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/auth/recovery-codes", rateLimit({ max: 5, windowMs: 600000 }), requireUser, sameOrigin, async (req, res) => {
+  const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const stored=await client.query("SELECT code_hash,code_salt,expires_at,attempts FROM phone_auth_codes WHERE phone=$1 FOR UPDATE",[phone]);
-    if(!stored.rowCount||new Date(stored.rows[0].expires_at).getTime()<=Date.now()||Number(stored.rows[0].attempts)>=5) {
-      await client.query("DELETE FROM phone_auth_codes WHERE phone=$1",[phone]);
-      await client.query("COMMIT");
-      return res.status(400).json({error:"Код истёк или больше недействителен. Запроси новый."});
-    }
-    const candidate=crypto.createHash("sha256").update(stored.rows[0].code_salt+":"+code).digest("hex");
-    if(!safeEqual(candidate,stored.rows[0].code_hash)) {
-      await client.query("UPDATE phone_auth_codes SET attempts=attempts+1 WHERE phone=$1",[phone]);
-      await client.query("COMMIT");
-      return res.status(400).json({error:"Неверный код. Проверь СМС и попробуй ещё раз."});
-    }
-    await client.query("DELETE FROM phone_auth_codes WHERE phone=$1",[phone]);
-    let found=await client.query("SELECT id,phone,email FROM users WHERE phone=$1 AND phone_verified=TRUE FOR UPDATE",[phone]);
-    if(!found.rowCount) {
-      const salt=crypto.randomBytes(16).toString("hex");
-      const randomPassword=crypto.randomBytes(32).toString("base64url");
-      const passwordHash=await derivePassword(randomPassword,salt);
-      const created=await client.query("INSERT INTO users(email,phone,phone_verified,password_salt,password_hash,email_verified) VALUES(NULL,$1,TRUE,$2,$3,TRUE) ON CONFLICT DO NOTHING RETURNING id,phone,email",[phone,salt,passwordHash]);
-      found=created.rowCount?created:await client.query("SELECT id,phone,email FROM users WHERE phone=$1 AND phone_verified=TRUE FOR UPDATE",[phone]);
-    }
-    if(!found.rowCount) throw new Error("Could not create or load phone account");
-    const user=found.rows[0];
-    const sessionToken=await createUserSession(user.id,client);
+    const recoveryCodes = await replaceRecoveryCodes(req.user.id, client);
     await client.query("COMMIT");
-    sessionCookie(res,sessionToken);
-    return res.json({user:{id:user.id,email:user.email,phone:user.phone},...await accountPlan(user.id)});
-  } catch(error) {
-    await client.query("ROLLBACK").catch(()=>{});
-    console.error("SMS verification failed:",error.message);
-    return res.status(500).json({error:"Не удалось подтвердить номер. Попробуй ещё раз."});
-  } finally { client.release(); }
+    res.setHeader("Cache-Control", "no-store, private");
+    return res.json({ recoveryCodes });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Recovery code rotation failed:", error.message);
+    return res.status(500).json({ error: "Не удалось создать резервные коды." });
+  } finally {
+    client.release();
+  }
 });
-app.post("/api/auth/sms/link/request",rateLimit({max:4,windowMs:600000}),requireUser,sameOrigin,async(req,res)=>{
-  const phone=normalizePhone(req.body?.phone);
-  if(!phone) return res.status(400).json({error:"Укажи номер телефона в международном формате."});
-  if(phone===req.user.phone) return res.status(400).json({error:"Этот номер уже привязан к аккаунту."});
-  if(!SMSC_API_KEY) return res.status(503).json({error:"Отправка СМС пока не подключена на сервере."});
-  const occupied=await pool.query("SELECT 1 FROM users WHERE phone=$1 AND phone_verified=TRUE AND id<>$2",[phone,req.user.id]);
-  if(occupied.rowCount) return res.status(409).json({error:"Этот номер уже привязан к другому аккаунту."});
-  const code=String(crypto.randomInt(100000,1000000));
-  const salt=crypto.randomBytes(16).toString("hex");
-  const codeHash=crypto.createHash("sha256").update(salt+":"+code).digest("hex");
-  const client=await pool.connect();
+
+app.put("/api/auth/phone", rateLimit({ max: 5, windowMs: 600000 }), requireUser, sameOrigin, async (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  if (!phone) return res.status(400).json({ error: "Укажи корректный номер телефона: от 10 до 15 цифр." });
   try {
-    await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[phone]);
-    const previous=await client.query("SELECT last_sent_at FROM phone_auth_codes WHERE phone=$1 FOR UPDATE",[phone]);
-    if(previous.rowCount&&Date.now()-new Date(previous.rows[0].last_sent_at).getTime()<60000) { await client.query("ROLLBACK"); return res.status(429).json({error:"Код уже отправлялся. Подожди минуту."}); }
-    await client.query("INSERT INTO phone_auth_codes(phone,code_hash,code_salt,expires_at,attempts,last_sent_at,created_at) VALUES($1,$2,$3,NOW()+make_interval(mins => 5),0,NOW(),NOW()) ON CONFLICT(phone) DO UPDATE SET code_hash=EXCLUDED.code_hash,code_salt=EXCLUDED.code_salt,expires_at=EXCLUDED.expires_at,attempts=0,last_sent_at=NOW(),created_at=NOW()",[phone,codeHash,salt]);
-    await client.query("COMMIT");
-    await sendSmsCode(phone,code);
-    return res.json({ok:true,message:"Код для привязки номера отправлен. Он действует 5 минут."});
-  } catch(error) {
-    await client.query("ROLLBACK").catch(()=>{});
-    await pool.query("DELETE FROM phone_auth_codes WHERE phone=$1 AND code_hash=$2",[phone,codeHash]).catch(()=>{});
-    console.error("Phone link code request failed:",error.message);
-    return res.status(503).json({error:"Не удалось отправить СМС. Попробуй позже."});
-  } finally { client.release(); }
+    const current = await pool.query("SELECT phone FROM users WHERE id=$1", [req.user.id]);
+    if (current.rows[0]?.phone && current.rows[0].phone !== phone) {
+      return res.status(409).json({ error: "Номер уже привязан. Его изменение без проверки владения номером отключено." });
+    }
+    const updated = await pool.query(
+      "UPDATE users SET phone=$1,phone_verified=FALSE WHERE id=$2 AND (phone IS NULL OR phone=$1) RETURNING id,email,phone,phone_verified",
+      [phone, req.user.id]
+    );
+    if (!updated.rowCount) return res.status(409).json({ error: "Не удалось привязать номер к этому аккаунту." });
+    return res.json({ user: authUserPayload(updated.rows[0]) });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ error: "Этот номер уже используется другим аккаунтом." });
+    console.error("Account phone update failed:", error.message);
+    return res.status(500).json({ error: "Не удалось сохранить номер телефона." });
+  }
 });
-app.post("/api/auth/sms/link/verify",rateLimit({max:8,windowMs:600000}),requireUser,sameOrigin,async(req,res)=>{
-  const phone=normalizePhone(req.body?.phone),code=String(req.body?.code||"").trim();
-  if(!phone||!/^[0-9]{6}$/.test(code)) return res.status(400).json({error:"Проверь номер и шестизначный код."});
-  const client=await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const stored=await client.query("SELECT code_hash,code_salt,expires_at,attempts FROM phone_auth_codes WHERE phone=$1 FOR UPDATE",[phone]);
-    if(!stored.rowCount||new Date(stored.rows[0].expires_at).getTime()<=Date.now()||Number(stored.rows[0].attempts)>=5) { await client.query("DELETE FROM phone_auth_codes WHERE phone=$1",[phone]); await client.query("COMMIT"); return res.status(400).json({error:"Код истёк или больше недействителен. Запроси новый."}); }
-    const candidate=crypto.createHash("sha256").update(stored.rows[0].code_salt+":"+code).digest("hex");
-    if(!safeEqual(candidate,stored.rows[0].code_hash)) { await client.query("UPDATE phone_auth_codes SET attempts=attempts+1 WHERE phone=$1",[phone]); await client.query("COMMIT"); return res.status(400).json({error:"Неверный код."}); }
-    await client.query("DELETE FROM phone_auth_codes WHERE phone=$1",[phone]);
-    await client.query("UPDATE users SET phone=$1,phone_verified=TRUE WHERE id=$2",[phone,req.user.id]);
-    await client.query("COMMIT");
-    return res.json({ok:true,user:{id:req.user.id,email:req.user.email,phone}});
-  } catch(error) {
-    await client.query("ROLLBACK").catch(()=>{});
-    if(error.code==="23505") return res.status(409).json({error:"Этот номер уже привязан к другому аккаунту."});
-    console.error("Phone link verification failed:",error.message);
-    return res.status(500).json({error:"Не удалось привязать номер."});
-  } finally { client.release(); }
-});
+
 app.get("/api/auth/me",requireUser,async(req,res)=>{
   res.setHeader("Cache-Control","no-store, private");
   res.json({user:req.user,...await accountPlan(req.user.id)});
@@ -659,7 +738,7 @@ app.get("/health", async (_req, res) => {
   res.setHeader("Cache-Control","no-store");
   res.status(healthy?200:503).json({
     ok: healthy, version: "1.0.0", accountsConfigured: Boolean(pool), serverSideQuotas: true,
-    paymentsConfigured: configReady(), smsConfigured: Boolean(SMSC_API_KEY), databaseConfigured: Boolean(pool), databaseHealthy, marketplaceEncryptionConfigured: Boolean(process.env.MARKETPLACE_ENCRYPTION_KEY),
+    paymentsConfigured: configReady(), smsConfigured: false, passwordAuthConfigured: true, recoveryCodesConfigured: true, databaseConfigured: Boolean(pool), databaseHealthy, marketplaceEncryptionConfigured: Boolean(process.env.MARKETPLACE_ENCRYPTION_KEY),
     merchantConfigured: Boolean(MERCHANT_LOGIN), passwordsConfigured: Boolean(PASSWORD_1 && PASSWORD_2),
     plansConfigured: Object.keys(plans).length > 0, testMode: TEST_MODE, entitlements: PLAN_ENTITLEMENTS,
     planSummary: Object.fromEntries(Object.entries(plans).map(([code, plan]) => [code, { amount: Number(plan.amount), days: Number(plan.days), label: String(plan.label || code) }]))
@@ -827,7 +906,7 @@ app.listen(PORT, async () => {
     console.log(`Где прибыль МП API 1.0.0 listening on ${PORT}`);
     console.log("Payment configuration:", JSON.stringify({
       databaseConfigured: Boolean(pool),
-      smsConfigured: Boolean(SMSC_API_KEY),
+      authMode: "phone-password-recovery-codes",
       merchantConfigured: Boolean(MERCHANT_LOGIN),
       passwordsConfigured: Boolean(PASSWORD_1 && PASSWORD_2),
       plansConfigured: Object.keys(plans).length > 0,
