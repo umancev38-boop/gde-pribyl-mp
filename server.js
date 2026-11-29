@@ -20,6 +20,8 @@ app.use((req, res, next) => {
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
   res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   if (req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store, private");
   next();
 });
@@ -57,30 +59,46 @@ app.use((req, res, next) => {
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 30;
+let rateLimitCleanupCounter = 0;
 function rateLimit({ windowMs = RATE_LIMIT_WINDOW_MS, max = RATE_LIMIT_MAX } = {}) {
-  // Each route gets an independent bucket. Sharing one IP bucket across
-  // unrelated endpoints lets login attempts exhaust marketplace/payment limits.
-  const rateBuckets = new Map();
-  return (req, res, next) => {
-    const now = Date.now();
-    const key = String(req.ip || req.socket.remoteAddress || "unknown");
-    let bucket = rateBuckets.get(key);
-    if (!bucket || now - bucket.startedAt >= windowMs) {
-      bucket = { startedAt: now, count: 0 };
-      rateBuckets.set(key, bucket);
-    }
-    bucket.count += 1;
-    if (bucket.count > max) {
-      const retryAfter = Math.max(1, Math.ceil((windowMs - (now - bucket.startedAt)) / 1000));
-      res.setHeader("Retry-After", String(retryAfter));
-      return res.status(429).json({ error: "Слишком много запросов. Подожди немного и повтори." });
-    }
-    if (rateBuckets.size > 5000) {
-      for (const [bucketKey, value] of rateBuckets) {
-        if (now - value.startedAt >= windowMs) rateBuckets.delete(bucketKey);
+  // Shared PostgreSQL buckets survive API restarts and apply across instances.
+  // Only a SHA-256 digest is stored, never the source IP itself.
+  return async (req, res, next) => {
+    if (!pool) return res.status(503).json({ error: "Защита запросов временно недоступна. Попробуй позже." });
+    try {
+      const source = String(req.ip || req.socket.remoteAddress || "unknown");
+      const bucketKey = crypto.createHash("sha256")
+        .update([req.method, req.baseUrl, req.path, source].join("|"))
+        .digest("hex");
+      const result = await pool.query(`
+        INSERT INTO api_rate_limits(bucket_key, window_started_at, hits)
+        VALUES($1, NOW(), 1)
+        ON CONFLICT(bucket_key) DO UPDATE SET
+          window_started_at = CASE
+            WHEN api_rate_limits.window_started_at <= NOW() - ($2 * INTERVAL '1 millisecond')
+            THEN NOW() ELSE api_rate_limits.window_started_at END,
+          hits = CASE
+            WHEN api_rate_limits.window_started_at <= NOW() - ($2 * INTERVAL '1 millisecond')
+            THEN 1 ELSE api_rate_limits.hits + 1 END
+        RETURNING hits,
+          GREATEST(1, CEIL(EXTRACT(EPOCH FROM
+            (window_started_at + ($2 * INTERVAL '1 millisecond') - NOW()))))::int AS retry_after
+      `, [bucketKey, windowMs]);
+      const row = result.rows[0];
+      if (row.hits > max) {
+        res.setHeader("Retry-After", String(row.retry_after));
+        return res.status(429).json({ error: "Слишком много запросов. Подожди немного и повтори." });
       }
+      rateLimitCleanupCounter += 1;
+      if (rateLimitCleanupCounter >= 1000) {
+        rateLimitCleanupCounter = 0;
+        await pool.query("DELETE FROM api_rate_limits WHERE window_started_at < NOW() - INTERVAL '2 hours'").catch(() => {});
+      }
+      return next();
+    } catch (error) {
+      console.error("Rate limit storage failed:", error.message);
+      return res.status(503).json({ error: "Не удалось проверить лимит запросов. Попробуй позже." });
     }
-    next();
   };
 }
 
@@ -163,6 +181,12 @@ async function initDb() {
   try {
     await client.query("SELECT pg_advisory_lock(73291428615001)");
     await client.query(`
+    CREATE TABLE IF NOT EXISTS api_rate_limits (
+      bucket_key TEXT PRIMARY KEY,
+      window_started_at TIMESTAMPTZ NOT NULL,
+      hits INTEGER NOT NULL CHECK (hits >= 1)
+    );
+    CREATE INDEX IF NOT EXISTS api_rate_limits_window_idx ON api_rate_limits(window_started_at);
     CREATE TABLE IF NOT EXISTS users (
       id BIGSERIAL PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,
