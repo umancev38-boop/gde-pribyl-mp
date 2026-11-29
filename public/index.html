@@ -633,12 +633,13 @@ const API_URL=location.hostname==='gde-pribyl-mp.onrender.com'?'https://gde-prib
 const paymentStatus=el('paymentStatus');
 const accountStatus=el('accountStatus');
 let accountUser=null, accountLimits=PLAN_LIMITS.free, accountExpiry=null;
+let authToken=localStorage.getItem('gpm_auth_token')||'';
 let paymentsReady=false,paymentConfigMessage='Проверяем настройки Robokassa…',subscriptionMessage='';
 async function apiRequest(path,options={}){
- const headers={...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})};
+ const headers={...(options.body?{'Content-Type':'application/json'}:{}),...(authToken?{Authorization:'Bearer '+authToken}:{}),...(options.headers||{})};
  const response=await fetch(API_URL+path,{...options,headers,credentials:'include',cache:'no-store'});
  let data={};try{data=await response.json()}catch{}
- if(!response.ok){const error=new Error(data.error||'Ошибка запроса ('+response.status+').');error.status=response.status;error.code=data.code;throw error;}
+ if(!response.ok){if(response.status===401&&authToken){authToken='';localStorage.removeItem('gpm_auth_token')}const error=new Error(data.error||'Ошибка запроса ('+response.status+').');error.status=response.status;error.code=data.code;throw error;}
  return data;
 }
 function setAccountStatus(message,warn=false){
@@ -719,6 +720,7 @@ async function refreshSubscription(){
  await refreshOwnerOverview();
 }
 function applyAuthResult(data, message){
+ if(data.sessionToken){authToken=data.sessionToken;localStorage.setItem('gpm_auth_token',authToken)}
  accountUser=data.user;currentPlan=data.plan||'free';accountLimits=data.limits||PLAN_LIMITS[currentPlan]||PLAN_LIMITS.free;accountExpiry=data.expiresAt||null;
  el('smsCode').value='';el('newPassword').value='';el('recoveryCode').value='';el('newAccountPassword').value='';
  if(Array.isArray(data.recoveryCodes)&&data.recoveryCodes.length){
@@ -807,7 +809,7 @@ el('copyRecoveryCodes').addEventListener('click',async()=>{
 });
 el('logoutAccount').addEventListener('click',async()=>{
  el('logoutAccount').disabled=true;
- try{await apiRequest('/api/auth/logout',{method:'POST',body:'{}'});accountUser=null;currentPlan='free';accountLimits=PLAN_LIMITS.free;accountExpiry=null;setStorageScope(null);renderRecords();loadMarketplaceConnections();updateAuthUI();updatePlanUI();setAccountStatus('Вы вышли из аккаунта. Локальные данные этого профиля сохранены отдельно.');paymentStatus.textContent='Для оформления подписки войди в аккаунт.'}
+ try{await apiRequest('/api/auth/logout',{method:'POST',body:'{}'});authToken='';localStorage.removeItem('gpm_auth_token');accountUser=null;currentPlan='free';accountLimits=PLAN_LIMITS.free;accountExpiry=null;setStorageScope(null);renderRecords();loadMarketplaceConnections();updateAuthUI();updatePlanUI();setAccountStatus('Вы вышли из аккаунта. Локальные данные этого профиля сохранены отдельно.');paymentStatus.textContent='Для оформления подписки войди в аккаунт.'}
  catch(error){setAccountStatus(error.message,true)}
  finally{el('logoutAccount').disabled=false}
 });
