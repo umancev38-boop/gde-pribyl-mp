@@ -453,29 +453,62 @@ app.post("/api/auth/recover", rateLimit({ max: 5, windowMs: 600000 }), sameOrigi
 app.put("/api/auth/password", rateLimit({ max: 5, windowMs: 600000 }), requireUser, sameOrigin, async (req, res) => {
   const password = req.body?.password;
   if (!validPassword(password)) return res.status(400).json({ error: "Пароль должен содержать от 10 до 128 символов." });
+  const client = await pool.connect();
   try {
     const salt = crypto.randomBytes(16).toString("hex");
     const passwordHash = await derivePassword(password, salt);
-    await pool.query("UPDATE users SET password_salt=$1,password_hash=$2 WHERE id=$3", [salt, passwordHash, req.user.id]);
+    await client.query("BEGIN");
+    await client.query("UPDATE users SET password_salt=$1,password_hash=$2 WHERE id=$3", [salt, passwordHash, req.user.id]);
     const token = cookieValue(req, SESSION_COOKIE);
-    await pool.query("DELETE FROM user_sessions WHERE user_id=$1 AND token_hash<>$2", [req.user.id, hashToken(token)]);
-    const recoveryCodes = await replaceRecoveryCodes(req.user.id);
+    await client.query("DELETE FROM user_sessions WHERE user_id=$1 AND token_hash<>$2", [req.user.id, hashToken(token)]);
+    const recoveryCodes = await replaceRecoveryCodes(req.user.id, client);
+    await client.query("COMMIT");
     res.setHeader("Cache-Control", "no-store, private");
     return res.json({ saved: true, recoveryCodes });
   } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
     console.error("Account password update failed:", error.message);
     return res.status(500).json({ error: "Не удалось обновить пароль." });
+  } finally {
+    client.release();
   }
 });
 
 app.post("/api/auth/recovery-codes", rateLimit({ max: 5, windowMs: 600000 }), requireUser, sameOrigin, async (req, res) => {
+  const client = await pool.connect();
   try {
-    const recoveryCodes = await replaceRecoveryCodes(req.user.id);
+    await client.query("BEGIN");
+    const recoveryCodes = await replaceRecoveryCodes(req.user.id, client);
+    await client.query("COMMIT");
     res.setHeader("Cache-Control", "no-store, private");
     return res.json({ recoveryCodes });
   } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
     console.error("Recovery code rotation failed:", error.message);
     return res.status(500).json({ error: "Не удалось создать резервные коды." });
+  } finally {
+    client.release();
+  }
+});
+
+app.put("/api/auth/phone", rateLimit({ max: 5, windowMs: 600000 }), requireUser, sameOrigin, async (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  if (!phone) return res.status(400).json({ error: "Укажи корректный номер телефона: от 10 до 15 цифр." });
+  try {
+    const current = await pool.query("SELECT phone FROM users WHERE id=$1", [req.user.id]);
+    if (current.rows[0]?.phone && current.rows[0].phone !== phone) {
+      return res.status(409).json({ error: "Номер уже привязан. Его изменение без проверки владения номером отключено." });
+    }
+    const updated = await pool.query(
+      "UPDATE users SET phone=$1,phone_verified=FALSE WHERE id=$2 AND (phone IS NULL OR phone=$1) RETURNING id,email,phone,phone_verified",
+      [phone, req.user.id]
+    );
+    if (!updated.rowCount) return res.status(409).json({ error: "Не удалось привязать номер к этому аккаунту." });
+    return res.json({ user: authUserPayload(updated.rows[0]) });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ error: "Этот номер уже используется другим аккаунтом." });
+    console.error("Account phone update failed:", error.message);
+    return res.status(500).json({ error: "Не удалось сохранить номер телефона." });
   }
 });
 
