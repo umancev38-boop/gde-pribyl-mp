@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { randomUUID, createHash } from "node:crypto";
+import { createHash } from "node:crypto";
 import pg from "pg";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -57,21 +57,19 @@ test("Robokassa payment signature, callback, replay and subscription lifecycle",
 
     testPool = new pg.Pool({ connectionString: databaseUrl });
     const phone = "15557654321";
-    const code = "654321";
-    const salt = randomUUID();
-    const codeHash = createHash("sha256").update(salt + ":" + code).digest("hex");
-    await testPool.query(
-      "INSERT INTO phone_auth_codes(phone,code_hash,code_salt,expires_at,attempts,last_sent_at,created_at) VALUES($1,$2,$3,NOW()+INTERVAL '5 minutes',0,NOW(),NOW())",
-      [phone, codeHash, salt]
-    );
-    const registration = await request("/api/auth/sms/verify", {
+    const password = "Robokassa-Test-Password-123";
+    const registration = await request("/api/auth/register", {
       method: "POST",
       headers: { Origin: origin, "Content-Type": "application/json" },
-      body: JSON.stringify({ phone, code })
+      body: JSON.stringify({ phone, password })
     });
-    assert.equal(registration.status, 200);
+    assert.equal(registration.status, 201);
+    const registrationData = await registration.json();
+    assert.equal(registrationData.user.phone, phone);
+    assert.equal(registrationData.recoveryCodes.length, 8);
     const cookie = registration.headers.get("set-cookie")?.match(/gpm_session=([^;]+)/)?.[1];
     assert.ok(cookie);
+
 
     const created = await request("/api/payments/create", {
       method: "POST",
