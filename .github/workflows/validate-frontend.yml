@@ -1,0 +1,48 @@
+name: Validate current frontend
+on:
+  push:
+    branches:
+      - work/current-main-hardening-2026-11-29
+    paths:
+      - index.html
+      - .github/workflows/validate-frontend.yml
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check inline JavaScript syntax and calculator fields
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, tempfile, pathlib, sys
+          html = pathlib.Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, re.I | re.S)
+          if not scripts:
+              raise SystemExit("No inline JavaScript blocks found")
+          for index, source in enumerate(scripts):
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as file:
+                  file.write(source)
+                  file.flush()
+                  result = subprocess.run(["node", "--check", file.name], text=True, capture_output=True)
+                  if result.returncode:
+                      print(result.stdout)
+                      print(result.stderr)
+                      raise SystemExit(f"JavaScript syntax failed in inline script {index + 1}")
+          ids_match = re.search(r"const ids=\\[([^\\]]+)\\]", html)
+          if not ids_match:
+              raise SystemExit("Calculator input ID list not found")
+          calculator_ids = re.findall(r"'([^']+)'", ids_match.group(1))
+          html_ids = set(re.findall(r'\\bid="([^"]+)"', html))
+          missing = sorted(set(calculator_ids) - html_ids)
+          if missing:
+              raise SystemExit("Calculator inputs missing from HTML: " + ", ".join(missing))
+          if "expectedReturns=returnCost*(1-buyout)/buyout" not in html:
+              raise SystemExit("Expected non-buyout cost formula is missing")
+          print(f"Checked {len(scripts)} inline JavaScript block(s), {len(calculator_ids)} calculator inputs, and the non-buyout formula.")
+          PY
