@@ -44,6 +44,7 @@ footer{max-width:1080px;margin:22px auto 40px;padding:0 18px;color:#82909c;font-
 @media(max-width:760px){.priceGrid{grid-template-columns:1fr}}
 .portfolioTable{width:100%;border-collapse:collapse;font-size:13px}.portfolioTable th,.portfolioTable td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.portfolioTable th{color:var(--muted);font-weight:700}.portfolioTableWrap{overflow-x:auto}.insightItem{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0;font-size:13px}.insightItem strong{display:block;margin-bottom:3px}.insightItem.warn{background:#fff8e8;border-color:#f2e3bd}.insightItem.good{background:#f2f7f4;border-color:#dcebe1}
 textarea{width:100%;border:1px solid #d6e0e7;border-radius:10px;padding:12px 13px;font:inherit;color:var(--ink);background:white;min-height:110px;resize:vertical}.accountPanel{margin:20px 0}.accountGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.accountActions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.accountMeta{font-size:13px;color:var(--muted);margin:8px 0}.accountStatus{font-size:13px;min-height:20px;margin-top:10px;color:var(--green)}.accountStatus.warn{color:#8a5b0b}
+.authStateBadge{display:flex;align-items:center;gap:10px;padding:13px 15px;margin:12px 0 16px;border:1px solid #e3c9c9;border-radius:12px;background:#fff7f7;color:#8b3434;font-size:15px;font-weight:700}.authStateBadge::before{content:'';width:11px;height:11px;flex:0 0 11px;border-radius:50%;background:#c64b4b;box-shadow:0 0 0 4px #f4dddd}.authStateBadge.is-in{border-color:#b9dfc9;background:#f0faf4;color:#137a49}.authStateBadge.is-in::before{background:#15945b;box-shadow:0 0 0 4px #d5efdf}.accountStatus{padding:10px 12px;border-radius:9px;background:#f1f7f3;font-size:14px;line-height:1.45}.accountStatus.warn{background:#fff7e8;color:#8a5b0b}.accountMeta.is-in{padding:11px 13px;border:1px solid #b9dfc9;border-radius:10px;background:#f0faf4;color:#137a49;font-weight:600}
 .ownerPanel{margin-top:14px;padding:14px;border:1px solid #cfe5d8;border-radius:12px;background:#f5faf7}.ownerGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}.ownerMetric{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px}.ownerMetric span{display:block;color:var(--muted);font-size:12px}.ownerMetric strong{font-size:20px}@media(max-width:600px){.ownerGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.accountGrid{grid-template-columns:1fr}}
 
 /* Android and narrow-screen hardening */
@@ -189,6 +190,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 
 <section class="panel accountPanel" id="accountPanel" aria-labelledby="accountTitle">
 <h2 id="accountTitle">Аккаунт и облачная синхронизация</h2>
+<div id="authStateBadge" class="authStateBadge is-out" role="status" aria-live="polite">Вы не вошли в аккаунт</div>
 <p class="recordsIntro">Регистрация и вход бесплатные: номер телефона + пароль. SMS не отправляются. Для восстановления используй одноразовые резервные коды, которые выдаются при регистрации. Сохрани их отдельно от телефона.</p>
 <div id="authControls">
  <div class="accountGrid">
@@ -644,6 +646,9 @@ function setAccountStatus(message,warn=false){
 }
 function updateAuthUI(){
  const signedIn=Boolean(accountUser);
+ const stateBadge=el('authStateBadge');
+ stateBadge.className='authStateBadge '+(signedIn?'is-in':'is-out');
+ stateBadge.textContent=signedIn?'Вы вошли в аккаунт'+(accountUser.phone?' · '+accountUser.phone:'')+' · тариф '+currentPlan.toUpperCase():'Вы не вошли в аккаунт. Введите телефон и пароль, затем нажмите «Войти».');
  el('ownerPanel').hidden=!Boolean(accountUser?.isOwner);
  renderMarketplaceState();
  el('logoutAccount').hidden=!signedIn;
@@ -654,9 +659,10 @@ function updateAuthUI(){
  if(!accountUser?.phone) el('accountPhone').value=el('accountPhone').value||'';
  el('smsPhone').disabled=signedIn;
  el('smsCode').disabled=signedIn;
+ el('accountMeta').className='accountMeta'+(signedIn?' is-in':'');
  el('accountMeta').textContent=signedIn
-  ?'Выполнен вход: '+(accountUser.phone||'аккаунт')+'. Тариф: '+currentPlan.toUpperCase()+(accountExpiry?' · действует до '+new Date(accountExpiry).toLocaleDateString('ru-RU'):'')
-  :'Не выполнен вход. Регистрация и вход доступны по номеру телефона и паролю.';
+  ?'✓ Авторизация подтверждена. Вы находитесь в своём аккаунте.'+(accountExpiry?' Подписка действует до '+new Date(accountExpiry).toLocaleDateString('ru-RU')+'.':'')
+  :'Сейчас вы просматриваете сайт без входа. Локальные данные остаются на этом устройстве.';
  document.querySelectorAll('[data-pay-plan]').forEach(button=>{button.disabled=!signedIn||!paymentsReady;button.title=!signedIn?'Сначала войди в аккаунт.':!paymentsReady?paymentConfigMessage:'Оформить подписку'});
  paymentStatus.textContent=!paymentsReady?paymentConfigMessage:!signedIn?'Войди в аккаунт, чтобы оформить подписку.':(subscriptionMessage||'Можно оформить подписку.');
 }
@@ -725,6 +731,7 @@ function applyAuthResult(data, message){
 }
 async function runAuthAction(buttonId, action){
  const button=el(buttonId);button.disabled=true;
+ setAccountStatus(action==='login'?'Проверяем номер и пароль…':action==='register'?'Создаём аккаунт…':'Проверяем резервный код…');
  try{
   const phone=el('smsPhone').value.trim();
   const password=el('smsCode').value;
@@ -740,7 +747,7 @@ async function runAuthAction(buttonId, action){
    applyAuthResult(data,'Доступ восстановлен. Сохрани новые резервные коды, старые больше не работают.');
   }
   await refreshSubscription();
- }catch(error){setAccountStatus(error.message,true)}
+ }catch(error){setAccountStatus(error.message,true);updateAuthUI()}
  finally{button.disabled=false}
 }
 el('requestSmsCode').addEventListener('click',()=>runAuthAction('requestSmsCode','register'));
