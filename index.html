@@ -656,7 +656,7 @@ function updateAuthUI(){
  const signedIn=Boolean(accountUser);
  const stateBadge=el('authStateBadge');
  stateBadge.className='authStateBadge '+(signedIn?'is-in':'is-out');
- stateBadge.textContent=signedIn?'Вы вошли в аккаунт'+(accountUser.phone?' · '+accountUser.phone:'')+' · тариф '+currentPlan.toUpperCase():'Вы не вошли в аккаунт. Введите телефон и пароль, затем нажмите «Войти».';
+ stateBadge.textContent=signedIn?'Вы вошли в аккаунт'+(accountUser.phone?' · '+accountUser.phone:'')+' · тариф '+currentPlan.toUpperCase()+(accountUser.isOwner?' · РЕЖИМ ВЛАДЕЛЬЦА':''):'Вы не вошли в аккаунт. Введите телефон и пароль, затем нажмите «Войти».';
  el('ownerPanel').hidden=!Boolean(accountUser?.isOwner);
  renderMarketplaceState();
  el('logoutAccount').hidden=!signedIn;
