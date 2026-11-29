@@ -527,6 +527,7 @@ function applyWBTariffs(){
  if(!(commission>0)){setWBStatus('Для выбранной категории не найдено значение комиссии '+(scheme==='fbo'?'kgvpMarketplace':'kgvpSupplier')+'. Выбери другую категорию или проверь выгрузку.',true);return}
  el('commission').value=commission.toString();
  el('logistics').value=logistics.toFixed(2);
+ el('returns').value=returnReserve.toFixed(2);
  el('storage').value=storage.toFixed(2);
  calc();
  const coefficient=scheme==='fbo'?warehouse.boxDeliveryCoefExpr:warehouse.boxDeliveryMarketplaceCoefExpr;
