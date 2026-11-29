@@ -612,6 +612,7 @@ app.get("/api/internal/backup/export/:token", async (req,res)=>{
         if(transactionOpen) await client.query("ROLLBACK").catch(()=>{});
         throw error;
       } finally {
+        if(transactionOpen) await client.query("ROLLBACK").catch(()=>{});
         client.release();
       }
     };
