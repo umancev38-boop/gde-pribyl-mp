@@ -12,7 +12,7 @@ test("expected return cost is allocated per successful buyout", () => {
   const perUnsuccessfulOrder = 80;
   const buyoutRate = 0.8;
   const perSuccessfulSale = perUnsuccessfulOrder * (1 - buyoutRate) / buyoutRate;
-  assert.equal(perSuccessfulSale, 20);
+  assert.ok(Math.abs(perSuccessfulSale - 20) < 1e-9);
 });
 
 test("100 percent buyout creates no expected non-buyout expense", () => {
