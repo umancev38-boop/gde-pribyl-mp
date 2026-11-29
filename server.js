@@ -269,7 +269,7 @@ function cookieValue(req,name) {
 }
 function bearerToken(req) {
   const value=String(req.headers.authorization||"");
-  const match=value.match(/^Bearer\\s+([A-Za-z0-9_-]{32,128})$/i);
+  const match=value.match(/^Bearer\s+([A-Za-z0-9_-]{32,128})$/i);
   return match?match[1]:"";
 }
 function sessionCookie(res,token) {
