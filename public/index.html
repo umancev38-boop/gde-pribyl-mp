@@ -194,7 +194,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <p class="recordsIntro">Регистрация и вход бесплатные: номер телефона + пароль. SMS не отправляются. Для восстановления используй одноразовые резервные коды, которые выдаются при регистрации. Сохрани их отдельно от телефона.</p>
 <div id="authControls">
  <div class="accountGrid">
-  <div class="field"><label for="smsPhone">Номер телефона</label><input id="smsPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+79991234567" maxlength="20"></div>
+  <div class="field"><label for="smsPhone">Номер телефона</label><input id="smsPhone" type="tel" inputmode="tel" autocomplete="tel" value="+7" placeholder="+7 999 123-45-67" maxlength="18" aria-describedby="phoneFormatHint"></div>
   <div class="field"><label for="smsCode">Пароль</label><input id="smsCode" type="password" autocomplete="current-password" placeholder="Не менее 10 символов" maxlength="128"></div>
  </div>
  <div class="accountActions">
@@ -755,6 +755,18 @@ async function runAuthAction(buttonId, action){
 el('requestSmsCode').addEventListener('click',()=>runAuthAction('requestSmsCode','register'));
 el('verifySmsCode').addEventListener('click',()=>runAuthAction('verifySmsCode','login'));
 el('recoverAccount').addEventListener('click',()=>runAuthAction('recoverAccount','recover'));
+function normalizePhoneInput(){
+ const field=el('smsPhone');
+ let digits=field.value.replace(/\\D/g,'');
+ if(digits.startsWith('8')&&digits.length>=11) digits=digits.slice(1);
+ else if(digits.startsWith('7')&&digits.length>=11) digits=digits.slice(1);
+ digits=digits.slice(0,10);
+ const next='+7'+digits;
+ if(field.value!==next){field.value=next;try{field.setSelectionRange(next.length,next.length)}catch{}}
+}
+el('smsPhone').addEventListener('focus',()=>{if(!el('smsPhone').value)el('smsPhone').value='+7'});
+el('smsPhone').addEventListener('input',normalizePhoneInput);
+normalizePhoneInput();
 function updateAuthButtonStates(){
  const phone=el('smsPhone').value.trim();
  const digits=phone.replace(/\D/g,'');
