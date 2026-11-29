@@ -263,7 +263,7 @@ const parseWBNumber=value=>{
  return Number.isFinite(n)?n:null;
 };
 const getWBReport=data=>Array.isArray(data)?data:(Array.isArray(data?.report)?data.report:[]);
-const getWBWarehouses=data=>data?.response?.data?.warehouseList||data?.data?.warehouseList||[];
+const getWBWarehouses=data=>{const rows=data?.response?.data?.warehouseList||data?.data?.warehouseList||[];return Array.isArray(rows)?rows:[]};
 function setWBStatus(message,isWarn=true){
  const node=el('wbTariffStatus');node.textContent=message;node.className='tariffStatus'+(isWarn?' warn':'');
 }
@@ -319,7 +319,7 @@ function updateWBApplyState(){
 }
 function applyWBTariffs(){
  const rows=getWBReport(wbCommissions),warehouses=getWBWarehouses(wbBoxRates);
- const chosen=rows.find(row=>String(row.subjectID??row.parentID)===el('wbCategory').value);
+ const chosen=rows.find((row,index)=>String(row.subjectID??row.parentID??index)===el('wbCategory').value);
  const warehouseIndex=Number(el('wbWarehouse').value);
  const warehouse=Number.isInteger(warehouseIndex)&&warehouseIndex>=0?warehouses[warehouseIndex]:null;
  if(!chosen||!warehouse){setWBStatus('Выбери существующие категорию и склад из загруженных данных.',true);return}
