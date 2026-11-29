@@ -47,7 +47,7 @@ test("backup restore validates size, shape, quotas and calculator values before 
 test("backup restore rolls back all local datasets if any storage write fails", () => {
   const restore = html.slice(html.indexOf("el('importData').addEventListener"), html.indexOf("function mergeUnique"));
   assert.ok(restore.indexOf("previousProducts=localStorage.getItem(PRODUCT_KEY)") < restore.indexOf("localStorage.setItem(PRODUCT_KEY,JSON.stringify(migratedProducts))"));
-  assert.ok(restore.indexOf("localStorage.setItem(PRODUCT_KEY,JSON.stringify(data.products))") < restore.indexOf("localStorage.setItem(HISTORY_KEY,JSON.stringify(migratedHistory))"));
+  assert.ok(restore.indexOf("localStorage.setItem(PRODUCT_KEY,JSON.stringify(migratedProducts))") < restore.indexOf("localStorage.setItem(HISTORY_KEY,JSON.stringify(migratedHistory))"));
   assert.match(restore, /previousProducts===null\?localStorage\.removeItem\(PRODUCT_KEY\):localStorage\.setItem\(PRODUCT_KEY,previousProducts\)/);
   assert.match(restore, /previousHistory===null\?localStorage\.removeItem\(HISTORY_KEY\):localStorage\.setItem\(HISTORY_KEY,previousHistory\)/);
   assert.match(restore, /previousDeleted===null\?localStorage\.removeItem\(DELETED_KEY\):localStorage\.setItem\(DELETED_KEY,previousDeleted\)/);
