@@ -1,0 +1,22 @@
+name: Create source backup
+on:
+  push:
+    branches:
+      - backup/**
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Create tracked source archive
+        run: git archive --format=zip --output=gde-pribyl-mp-source-2026-11-29.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gde-pribyl-mp-source-2026-11-29
+          path: gde-pribyl-mp-source-2026-11-29.zip
+          if-no-files-found: error
+          retention-days: 30
