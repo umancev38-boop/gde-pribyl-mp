@@ -105,7 +105,7 @@ test("marketplace connect, refresh and disconnect ignore responses from a previo
 test("reset example button clears every numeric calculator field and recalculates results", () => {
   assert.match(html, /<button id="reset"[^>]*type="button">Сбросить пример<\/button>/);
   const reset = html.slice(html.indexOf("function resetExample"), html.indexOf("function snapshot"));
-  assert.match(reset, /if\(id==='market'\)continue/);
+  assert.doesNotMatch(reset, /if\(id==='market'\)continue/);
   assert.match(reset, /field\.value=''/);
   assert.match(reset, /calc\(\)/);
   assert.match(reset, /addEventListener\('click',resetExample\)/);
