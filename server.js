@@ -8,10 +8,21 @@ import { MarketplaceApiError, parseEncryptionKey, encryptCredentials, decryptCre
 
 const { Pool } = pg;
 const app = express();
+app.disable("x-powered-by");
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 app.set("trust proxy", 1);
 app.use(express.urlencoded({ extended: false, limit: "32kb" }));
 app.use(express.json({ limit: "2mb" }));
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  if (req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store, private");
+  next();
+});
 
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || process.env.SITE_URL || "https://gde-pribyl-mp.onrender.com";
 const FRONTEND_ORIGINS = new Set([
@@ -470,7 +481,7 @@ app.put("/api/auth/password", rateLimit({ max: 5, windowMs: 600000 }), requireUs
     const passwordHash = await derivePassword(password, salt);
     await client.query("BEGIN");
     await client.query("UPDATE users SET password_salt=$1,password_hash=$2 WHERE id=$3", [salt, passwordHash, req.user.id]);
-    const token = cookieValue(req, SESSION_COOKIE);
+    const token = bearerToken(req) || cookieValue(req, SESSION_COOKIE);
     await client.query("DELETE FROM user_sessions WHERE user_id=$1 AND token_hash<>$2", [req.user.id, hashToken(token)]);
     const recoveryCodes = await replaceRecoveryCodes(req.user.id, client);
     await client.query("COMMIT");
@@ -523,13 +534,13 @@ app.put("/api/auth/phone", rateLimit({ max: 5, windowMs: 600000 }), requireUser,
   }
 });
 
-app.get("/api/auth/me",requireUser,async(req,res)=>{
+app.get("/api/auth/me",rateLimit({ max: 60 }),requireUser,async(req,res)=>{
   res.setHeader("Cache-Control","no-store, private");
   res.json({user:{...req.user,...authUserPayload(req.user)},...await accountPlan(req.user.id)});
 });
 
 // Read-only owner dashboard summary. No customer PII, credentials, or payment secrets.
-app.get("/api/admin/overview",requireUser,async(req,res)=>{
+app.get("/api/admin/overview",rateLimit({ max: 10, windowMs: 60000 }),requireUser,async(req,res)=>{
   const isOwner = Boolean(OWNER_PHONE && normalizePhone(req.user.phone) === OWNER_PHONE);
   if (!isOwner) return res.status(403).json({error:"Недостаточно прав."});
   try {
@@ -552,12 +563,12 @@ app.get("/api/admin/overview",requireUser,async(req,res)=>{
     return res.status(500).json({error:"Не удалось загрузить сводку владельца."});
   }
 });
-app.post("/api/auth/logout",sameOrigin,async(req,res)=>{
+app.post("/api/auth/logout",rateLimit({ max: 10 }),sameOrigin,async(req,res)=>{
   const token=bearerToken(req)||cookieValue(req,SESSION_COOKIE);
   if(pool&&token) await pool.query("DELETE FROM user_sessions WHERE token_hash=$1",[hashToken(token)]).catch(()=>{});
   clearSession(res);res.json({ok:true});
 });
-app.get("/api/account/data",requireUser,async(req,res)=>{
+app.get("/api/account/data",rateLimit({ max: 60 }),requireUser,async(req,res)=>{
   let client;
   try {
     await pool.query("INSERT INTO user_data_versions(user_id,version) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING",[req.user.id]);
@@ -592,7 +603,7 @@ app.get("/api/account/data",requireUser,async(req,res)=>{
     client?.release();
   }
 });
-app.put("/api/account/data",requireUser,sameOrigin,async(req,res)=>{
+app.put("/api/account/data",rateLimit({ max: 20 }),requireUser,sameOrigin,async(req,res)=>{
   const products=req.body?.products,history=req.body?.history,expectedVersion=req.body?.expectedVersion,deletedIds=req.body?.deletedIds??[];
   if(!Array.isArray(products)||!Array.isArray(history)) return res.status(400).json({error:"Ожидаются массивы products и history."});
   if(!Number.isSafeInteger(expectedVersion)||expectedVersion<0) return res.status(400).json({error:"Ожидается корректная версия данных expectedVersion."});
@@ -691,7 +702,7 @@ async function syncMarketplace(userId, marketplace, credentialRecord) {
   return snapshot;
 }
 
-app.get("/api/marketplaces", requireUser, requirePaidMarketplacePlan, async (req, res) => {
+app.get("/api/marketplaces", rateLimit({ max: 60 }), requireUser, requirePaidMarketplacePlan, async (req, res) => {
   try {
     const found = await pool.query(
       "SELECT marketplace,last_synced_at,last_error,snapshot,updated_at FROM marketplace_integrations WHERE user_id=$1 ORDER BY marketplace",
