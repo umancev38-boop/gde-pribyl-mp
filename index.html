@@ -46,11 +46,15 @@ footer{max-width:1080px;margin:22px auto 40px;padding:0 18px;color:#82909c;font-
 <div class="field"><label for="cost">Закупка товара, ₽</label><input id="cost" type="number" min="0" step="0.01" value="800"></div>
 <div class="field"><label for="commission">Комиссия площадки, % (введи свою ставку)</label><input id="commission" type="number" min="0" max="100" step="0.1" value="15"></div>
 <div class="field"><label for="logistics">Логистика, ₽</label><input id="logistics" type="number" min="0" step="0.01" value="250"></div>
+<div class="field"><label for="marketplaceAcquiring">Эквайринг маркетплейса, ₽</label><input id="marketplaceAcquiring" type="number" min="0" step="0.01" value="0"></div>
+<div class="field"><label for="marketplaceDelivery">Доставка и транзит маркетплейса, ₽</label><input id="marketplaceDelivery" type="number" min="0" step="0.01" value="0"></div>
 <div class="field"><label for="ads">Реклама на единицу, ₽</label><input id="ads" type="number" min="0" step="0.01" value="200"></div>
 <div class="field"><label for="other">Прочие расходы, ₽</label><input id="other" type="number" min="0" step="0.01" value="140"></div>
 <div class="field"><label for="storage">Хранение на единицу, ₽</label><input id="storage" type="number" min="0" step="0.01" value="0"></div>
 <div class="field"><label for="packaging">Упаковка и маркировка, ₽</label><input id="packaging" type="number" min="0" step="0.01" value="0"></div>
-<div class="field"><label for="returns">Резерв на возвраты и брак, ₽</label><input id="returns" type="number" min="0" step="0.01" value="0"></div>
+<div class="field"><label for="buyoutRate">Процент выкупа от доставленных заказов, %</label><input id="buyoutRate" type="number" min="0.1" max="100" step="0.1" value="100"><span class="hint">Укажи фактический или ожидаемый процент выкупа. 100% означает отсутствие невыкупов.</span></div>
+<div class="field"><label for="returnCostPerNonBuyout">Расход на один невыкупленный заказ, ₽</label><input id="returnCostPerNonBuyout" type="number" min="0" step="0.01" value="0"><span class="hint">Обратная логистика и обработка одного невыкупленного заказа. Расход распределяется на выкупленные продажи.</span></div>
+<div class="field"><label for="returns">Дополнительный резерв на возвраты и брак, ₽ на выкупленную единицу</label><input id="returns" type="number" min="0" step="0.01" value="0"></div>
 <div class="field"><label for="tax">Налог, % от цены</label><input id="tax" type="number" min="0" max="100" step="0.1" value="6"></div>
 <div class="field"><label for="quantity">Количество продаж</label><input id="quantity" type="number" min="1" step="1" value="1"></div>
 </div>
@@ -70,7 +74,8 @@ footer{max-width:1080px;margin:22px auto 40px;padding:0 18px;color:#82909c;font-
 <div class="line"><span>Комиссия площадки</span><b id="feeValue">374 ₽</b></div>
 <div class="line"><span>Налог</span><b id="taxValue">149 ₽</b></div>
 <div class="line"><span>Закупка</span><b id="costValue">800 ₽</b></div>
-<div class="line"><span>Логистика, реклама и прочее</span><b id="opsValue">590 ₽</b></div>
+<div class="line"><span>Логистика, эквайринг, реклама и прочее</span><b id="opsValue">590 ₽</b></div>
+<div class="line"><span>Расходы на невыкупы и возвраты</span><b id="returnsValue">0 ₽</b></div>
 </div>
 <div id="validation" class="note" role="status" aria-live="polite">Важно: это предварительная модель. Тарифы WB можно подставить через блок «Тарифы Wildberries» после загрузки официальных JSON-ответов API. Ozon пока вводится вручную. Реальные удержания также зависят от возвратов, хранения, скидок и условий договора. Вводи фактические значения из кабинета продавца. Расчёт не является налоговой или финансовой консультацией.</div>
 </aside>
@@ -159,7 +164,7 @@ footer{max-width:1080px;margin:22px auto 40px;padding:0 18px;color:#82909c;font-
 </main>
 <footer>Где прибыль МП · Версия 0.8. Расчёты, товары и загруженные тарифные JSON хранятся локально в браузере, на сервер не отправляются. Сделай резервную копию перед очисткой данных браузера или сменой устройства.</footer>
 <script>
-const ids=['market','price','cost','commission','logistics','ads','other','storage','packaging','returns','tax','quantity'];
+const ids=['market','price','cost','commission','logistics','marketplaceAcquiring','marketplaceDelivery','ads','other','storage','packaging','buyoutRate','returnCostPerNonBuyout','returns','tax','quantity'];
 const PRODUCT_KEY='gde_pribyl_mp_products_v04', HISTORY_KEY='gde_pribyl_mp_history_v04';
 const BACKUP_VERSION=1;
 const readStore=key=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch(e){return []}};
@@ -170,20 +175,20 @@ const money=n=>n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFraction
 const show=n=>Number.isFinite(n)?money(n):'—';
 function calc(){
  const raw=Object.fromEntries(ids.map(id=>[id,Number(el(id).value)]));
- const p=raw.price,c=raw.cost,r=raw.commission/100,l=raw.logistics,a=raw.ads,o=raw.other,s=raw.storage,pack=raw.packaging,ret=raw.returns,t=raw.tax/100,q=raw.quantity;
+ const p=raw.price,c=raw.cost,r=raw.commission/100,l=raw.logistics,acq=raw.marketplaceAcquiring,delivery=raw.marketplaceDelivery,a=raw.ads,o=raw.other,s=raw.storage,pack=raw.packaging,buyout=raw.buyoutRate/100,returnCost=raw.returnCostPerNonBuyout,manualRet=raw.returns,t=raw.tax/100,q=raw.quantity;
  const numericIds=ids.filter(id=>id!=='market');
  const numericOk=numericIds.every(id=>el(id).value.trim()!==''&&Number.isFinite(raw[id])&&raw[id]>=0);
- const valid=numericOk&&p>0&&raw.commission<=100&&raw.tax<=100&&r+t<1&&Number.isInteger(q)&&q>=1;
- const fee=p*r,tax=p*t,ops=l+a+o+s+pack+ret,expenses=c+fee+tax+ops,profit=p-expenses,margin=p?profit/p*100:0;
+ const valid=numericOk&&p>0&&raw.commission<=100&&raw.tax<=100&&raw.buyoutRate>=0.1&&raw.buyoutRate<=100&&r+t<1&&Number.isSafeInteger(q)&&q>=1;
+ const fee=p*r,tax=p*t,expectedReturns=returnCost*(1-buyout)/buyout,ret=manualRet+expectedReturns,ops=l+acq+delivery+a+o+s+pack+ret,expenses=c+fee+tax+ops,profit=p-expenses,margin=p?profit/p*100:0;
  const denom=1-r-t,be=valid?(c+ops)/denom:NaN;
  el('profit').textContent=valid?show(profit):'Проверь данные';el('profit').className='profit '+(valid&&profit>=0?'positive':'negative');
- el('margin').textContent=valid?margin.toFixed(1).replace('.',',')+'%':'—';el('total').textContent=valid?show(profit*q):'—';el('expenses').textContent=valid?show(expenses):'—';el('breakeven').textContent=valid?show(be):'—';
- el('feeValue').textContent=valid?show(fee):'—';el('taxValue').textContent=valid?show(tax):'—';el('costValue').textContent=valid?show(c):'—';el('opsValue').textContent=valid?show(ops):'—';
+ el('margin').textContent=valid?margin.toFixed(1).replace('.',',')+'%':'—';el('total').textContent=valid?show(profit*q):'—';el('expenses').textContent=valid?show(expenses*q):'—';el('breakeven').textContent=valid?show(be):'—';
+ el('feeValue').textContent=valid?show(fee):'—';el('taxValue').textContent=valid?show(tax):'—';el('costValue').textContent=valid?show(c):'—';el('opsValue').textContent=valid?show(ops-ret):'—';el('returnsValue').textContent=valid?show(ret):'—';
  el('marketLabel').textContent=el('market').value+' · по введённым параметрам';
- el('validation').textContent=valid?'Важно: предварительная модель. Тарифы WB подставляются только после загрузки официальных JSON-ответов API. Ozon и другие площадки пока рассчитываются по введённым вручную ставкам. Проверь актуальные удержания в кабинете продавца.':'Проверь данные: цена должна быть больше нуля; расходы не могут быть отрицательными; комиссия и налог должны быть от 0 до 100%, а вместе меньше 100%; количество продаж должно быть целым числом не меньше 1.';
- return {market:el('market').value,price:p,cost:c,commission:raw.commission,logistics:l,ads:a,other:o,storage:s,packaging:pack,returns:ret,tax:raw.tax,quantity:q,profit,margin,total:profit*q,expenses,breakeven:be,valid};
+ el('validation').textContent=valid?'Важно: предварительная модель. Расход на невыкуп распределяется на выкупленные продажи по формуле: стоимость одного невыкупа × (100% − процент выкупа) / процент выкупа. Предполагается, что каждый недовыкупленный заказ возвращается и указанная стоимость включает все расходы по нему. Не дублируй эти суммы в логистике и дополнительном резерве. Тарифы WB подставляются только после загрузки официальных JSON-ответов API; Ozon и другие площадки рассчитываются по введённым вручную ставкам.':'Проверь данные: цена должна быть больше нуля; расходы не могут быть отрицательными; комиссия и налог должны быть от 0 до 100%, а вместе меньше 100%; процент выкупа должен быть больше 0 и не выше 100%; количество продаж должно быть целым числом не меньше 1.';
+ return {market:el('market').value,price:p,cost:c,commission:raw.commission,logistics:l,marketplaceAcquiring:acq,marketplaceDelivery:delivery,ads:a,other:o,storage:s,packaging:pack,buyoutRate:raw.buyoutRate,returnCostPerNonBuyout:returnCost,manualReturns:manualRet,expectedReturns,returns:ret,tax:raw.tax,quantity:q,profit,margin,total:profit*q,expenses,expensesPerUnit:expenses,expensesTotal:expenses*q,breakeven:be,valid};
 }
-ids.forEach(id=>el(id).addEventListener('input',calc));el('reset').addEventListener('click',()=>{['Wildberries','2490','800','15','250','200','140','0','0','0','6','1'].forEach((v,i)=>el(ids[i]).value=v);calc()});
+ids.forEach(id=>el(id).addEventListener('input',calc));el('reset').addEventListener('click',()=>{['Wildberries','2490','800','15','250','0','0','200','140','0','0','100','0','0','6','1'].forEach((v,i)=>el(ids[i]).value=v);calc()});
 function snapshot(){const x=calc();return {...x,values:Object.fromEntries(ids.map(id=>[id,el(id).value])),savedAt:new Date().toISOString()}}
 function renderRecords(){
  const products=readStore(PRODUCT_KEY),history=readStore(HISTORY_KEY);
@@ -207,7 +212,7 @@ el('importData').addEventListener('change',async event=>{
  if(!writeStore(PRODUCT_KEY,data.products)||!writeStore(HISTORY_KEY,data.history))throw new Error('Не удалось записать данные в память браузера');renderRecords();el('backupStatus').textContent='Данные успешно восстановлены.';
  }catch(err){el('backupStatus').textContent='Ошибка: '+err.message;}finally{event.target.value='';}
 });
-el('copy').addEventListener('click',async()=>{const x=calc();if(!x.valid){el('copy').textContent='Проверь данные';setTimeout(()=>el('copy').textContent='Скопировать расчёт',1600);return}const s=`Где прибыль МП — расчёт\nПлощадка: ${x.market}\nЦена: ${money(x.price)}\nЗакупка: ${money(x.cost)}\nКомиссия: ${x.commission}%\nЛогистика: ${money(x.logistics)}\nРеклама: ${money(x.ads)}\nПрочие расходы: ${money(x.other)}\nХранение: ${money(x.storage)}\nУпаковка и маркировка: ${money(x.packaging)}\nРезерв на возвраты и брак: ${money(x.returns)}\nНалог: ${x.tax}%\nПрибыль с единицы: ${money(x.profit)}\nМаржинальность: ${x.margin.toFixed(1)}%\nПродаж: ${x.quantity}\nПрибыль на объём: ${money(x.total)}`;try{await navigator.clipboard.writeText(s);el('copy').textContent='Скопировано!';setTimeout(()=>el('copy').textContent='Скопировать расчёт',1600)}catch(e){el('copy').textContent='Не удалось скопировать'}});
+el('copy').addEventListener('click',async()=>{const x=calc();if(!x.valid){el('copy').textContent='Проверь данные';setTimeout(()=>el('copy').textContent='Скопировать расчёт',1600);return}const s=`Где прибыль МП — расчёт\nПлощадка: ${x.market}\nЦена: ${money(x.price)}\nЗакупка: ${money(x.cost)}\nКомиссия: ${x.commission}%\nЛогистика: ${money(x.logistics)}\nЭквайринг: ${money(x.marketplaceAcquiring)}\nДоставка и транзит: ${money(x.marketplaceDelivery)}\nРеклама: ${money(x.ads)}\nПрочие расходы: ${money(x.other)}\nХранение: ${money(x.storage)}\nУпаковка и маркировка: ${money(x.packaging)}\nПроцент выкупа: ${x.buyoutRate}%\nРасход на невыкуп: ${money(x.expectedReturns)}\nДополнительный резерв возвратов: ${money(x.manualReturns)}\nНалог: ${x.tax}%\nПрибыль с единицы: ${money(x.profit)}\nМаржинальность: ${x.margin.toFixed(1)}%\nПродаж: ${x.quantity}\nПрибыль на объём: ${money(x.total)}`;try{await navigator.clipboard.writeText(s);el('copy').textContent='Скопировано!';setTimeout(()=>el('copy').textContent='Скопировать расчёт',1600)}catch(e){el('copy').textContent='Не удалось скопировать'}});
 
 // Импорт тарифов Wildberries из официальных JSON-ответов. Секретный API-ключ здесь не используется.
 const WB_COMMISSION_KEY='gde_pribyl_mp_wb_commissions_v1';
@@ -310,7 +315,7 @@ try{
 function updateTargets(){
  const x=calc(),desired=Math.max(0,Number(el('targetProfit').value)||0);
  const denom=1-x.commission/100-x.tax/100;
- const fixed=x.cost+x.logistics+x.ads+x.other+x.storage+x.packaging+x.returns;
+ const fixed=x.cost+x.logistics+x.marketplaceAcquiring+x.marketplaceDelivery+x.ads+x.other+x.storage+x.packaging+x.returns;
  const target=x.valid&&denom>0?(fixed+desired)/denom:NaN;
  el('targetPriceResult').value=Number.isFinite(target)?money(target):'Проверь параметры';
  const budget=Math.max(0,Number(el('purchaseBudget').value)||0);
@@ -336,7 +341,7 @@ function renderRanking(){
 function exportProductsCsv(){
  const rows=readStore(PRODUCT_KEY);
  if(!rows.length){el('exportProductsCsv').textContent='Сначала сохрани товар';setTimeout(()=>el('exportProductsCsv').textContent='Экспорт товаров в CSV',1800);return}
- const columns=['name','market','price','cost','commission','logistics','ads','other','storage','packaging','returns','tax','profit','margin','total','savedAt'];
+ const columns=['name','market','price','cost','commission','logistics','marketplaceAcquiring','marketplaceDelivery','ads','other','storage','packaging','buyoutRate','returnCostPerNonBuyout','expectedReturns','returns','tax','profit','margin','total','savedAt'];
  const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
  const csv='\uFEFF'+[columns.join(';'),...rows.map(row=>columns.map(key=>quote(key==='name'?row.name:row[key])).join(';'))].join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
