@@ -100,6 +100,8 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <div class="field"><label for="cost">Закупка товара, ₽</label><input id="cost" type="number" min="0" step="0.01" value="800"></div>
 <div class="field"><label for="commission">Комиссия площадки, % (введи свою ставку)</label><input id="commission" type="number" min="0" max="100" step="0.1" value="15"></div>
 <div class="field"><label for="logistics">Логистика, ₽</label><input id="logistics" type="number" min="0" step="0.01" value="250"></div>
+<div class="field"><label for="marketplaceAcquiring">Эквайринг маркетплейса, ₽</label><input id="marketplaceAcquiring" type="number" min="0" step="0.01" value="0"></div>
+<div class="field"><label for="marketplaceDelivery">Доставка и транзит маркетплейса, ₽</label><input id="marketplaceDelivery" type="number" min="0" step="0.01" value="0"></div>
 <div class="field"><label for="ads">Реклама на единицу, ₽</label><input id="ads" type="number" min="0" step="0.01" value="200"></div>
 <div class="field"><label for="other">Прочие расходы, ₽</label><input id="other" type="number" min="0" step="0.01" value="140"></div>
 <div class="field"><label for="storage">Хранение на единицу, ₽</label><input id="storage" type="number" min="0" step="0.01" value="0"></div>
@@ -125,7 +127,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <div class="line"><span>Комиссия площадки</span><b id="feeValue">374 ₽</b></div>
 <div class="line"><span>Налог</span><b id="taxValue">149 ₽</b></div>
 <div class="line"><span>Закупка</span><b id="costValue">800 ₽</b></div>
-<div class="line"><span>Логистика, реклама и прочее</span><b id="opsValue">590 ₽</b></div>
+<div class="line"><span>Логистика, эквайринг, доставка, реклама и прочее</span><b id="opsValue">590 ₽</b></div>
 </div>
 <div id="validation" class="note" role="status" aria-live="polite">Важно: это предварительная модель. Тарифы WB можно подставить через блок «Тарифы Wildberries» после загрузки официальных JSON-ответов API. Ozon пока вводится вручную. Реальные удержания также зависят от возвратов, хранения, скидок и условий договора. Вводи фактические значения из кабинета продавца. Расчёт не является налоговой или финансовой консультацией.</div>
 </aside>
@@ -308,7 +310,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <div class="siteDetails"><p><b>Исполнитель:</b> самозанятый Уманцев Владислав Юрьевич</p><p><b>ИНН:</b> 263623054557 · <b>Город деятельности:</b> Ставрополь</p><p><b>E-mail:</b> <a href="mailto:Umancev38@gmail.com">Umancev38@gmail.com</a> · <b>Телефон:</b> <a href="tel:+79614436862">+7 961 443-68-62</a></p></div>
 <p><a href="/legal.html#offer">Публичная оферта</a> · <a href="/legal.html#service">Условия услуги</a> · <a href="/legal.html#refund">Возврат и отказ</a> · <a href="/legal.html#privacy">Политика персональных данных</a> · <a href="/legal.html#contacts">Реквизиты</a>.</p></footer>
 <script>
-const ids=['market','price','cost','commission','logistics','ads','other','storage','packaging','returns','tax','quantity'];
+const ids=['market','price','cost','commission','logistics','marketplaceAcquiring','marketplaceDelivery','ads','other','storage','packaging','returns','tax','quantity'];
 const PRODUCT_KEY_BASE='gde_pribyl_mp_products_v04', HISTORY_KEY_BASE='gde_pribyl_mp_history_v04';
 let storageScope='guest';
 let PRODUCT_KEY=PRODUCT_KEY_BASE, HISTORY_KEY=HISTORY_KEY_BASE;
@@ -328,18 +330,18 @@ const money=n=>n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFraction
 const show=n=>Number.isFinite(n)?money(n):'—';
 function calc(){
  const raw=Object.fromEntries(ids.map(id=>[id,Number(el(id).value)]));
- const p=raw.price,c=raw.cost,r=raw.commission/100,l=raw.logistics,a=raw.ads,o=raw.other,s=raw.storage,pack=raw.packaging,ret=raw.returns,t=raw.tax/100,q=raw.quantity;
+ const p=raw.price,c=raw.cost,r=raw.commission/100,l=raw.logistics,acq=raw.marketplaceAcquiring,delivery=raw.marketplaceDelivery,a=raw.ads,o=raw.other,s=raw.storage,pack=raw.packaging,ret=raw.returns,t=raw.tax/100,q=raw.quantity;
  const numericIds=ids.filter(id=>id!=='market');
  const numericOk=numericIds.every(id=>el(id).value.trim()!==''&&Number.isFinite(raw[id])&&raw[id]>=0);
  const valid=numericOk&&p>0&&raw.commission<=100&&raw.tax<=100&&r+t<1&&Number.isSafeInteger(q)&&q>=1;
- const fee=p*r,tax=p*t,ops=l+a+o+s+pack+ret,expenses=c+fee+tax+ops,profit=p-expenses,margin=p?profit/p*100:0;
+ const fee=p*r,tax=p*t,ops=l+acq+delivery+a+o+s+pack+ret,expenses=c+fee+tax+ops,profit=p-expenses,margin=p?profit/p*100:0;
  const denom=1-r-t,be=valid?(c+ops)/denom:NaN;
  el('profit').textContent=valid?show(profit):'Проверь данные';el('profit').className='profit '+(valid&&profit>=0?'positive':'negative');
  el('margin').textContent=valid?margin.toFixed(1).replace('.',',')+'%':'—';el('total').textContent=valid?show(profit*q):'—';el('expenses').textContent=valid?show(expenses*q):'—';el('expensePerUnit').textContent=valid?show(expenses):'—';el('breakeven').textContent=valid?show(be):'—';
  el('feeValue').textContent=valid?show(fee):'—';el('taxValue').textContent=valid?show(tax):'—';el('costValue').textContent=valid?show(c):'—';el('opsValue').textContent=valid?show(ops):'—';
  el('marketLabel').textContent=el('market').value+' · по введённым параметрам';
  el('validation').textContent=valid?'Важно: предварительная модель. Тарифы WB подставляются только после загрузки официальных JSON-ответов API. Для Ozon пока используются введённые вручную ставки. Проверь актуальные удержания в кабинете продавца.':'Проверь данные: цена должна быть больше нуля; расходы не могут быть отрицательными; комиссия и налог должны быть от 0 до 100%, а вместе меньше 100%; количество продаж должно быть целым числом не меньше 1.';
- return {market:el('market').value,price:p,cost:c,commission:raw.commission,logistics:l,ads:a,other:o,storage:s,packaging:pack,returns:ret,tax:raw.tax,quantity:q,profit,margin,total:profit*q,expenses,expensesPerUnit:expenses,expensesTotal:expenses*q,breakeven:be,valid};
+ return {market:el('market').value,price:p,cost:c,commission:raw.commission,logistics:l,marketplaceAcquiring:acq,marketplaceDelivery:delivery,ads:a,other:o,storage:s,packaging:pack,returns:ret,tax:raw.tax,quantity:q,profit,margin,total:profit*q,expenses,expensesPerUnit:expenses,expensesTotal:expenses*q,breakeven:be,valid};
 }
 function resetExample(){
  for(const id of ids){
@@ -397,7 +399,7 @@ el('importData').addEventListener('change',async event=>{
   const validRows=(arr,isProduct)=>arr.every(item=>{
    if(!item||typeof item!=='object'||Array.isArray(item)||!item.values||typeof item.values!=='object'||Array.isArray(item.values)||typeof item.market!=='string')return false;
    if(isProduct&&(typeof item.name!=='string'||!item.name.trim()))return false;
-   return ids.every(id=>Object.hasOwn(item.values,id)&&typeof item.values[id]==='string'&&item.values[id].length<=100);
+   return ids.every(id=>(Object.hasOwn(item.values,id)||['marketplaceAcquiring','marketplaceDelivery'].includes(id))&&(!Object.hasOwn(item.values,id)||(typeof item.values[id]==='string'&&item.values[id].length<=100)));
   });
   if(!validRows(data.products,true)||!validRows(data.history,false))throw new Error('Файл повреждён или имеет неподдерживаемую структуру.');
   if(!confirm('Восстановить резервную копию? Текущие товары и история будут заменены данными из файла.'))return;
@@ -934,10 +936,18 @@ function applyOzonCommission(){
   el('ozonApplyStatus').textContent='Для выбранного товара нет корректной комиссии '+scheme.toUpperCase()+'. Значение не подставлено.';
   return;
  }
+ const acquiring=Number(item.acquiring);
+ const midpoint=(min,max)=>Number.isFinite(Number(min))&&Number.isFinite(Number(max))?(Number(min)+Number(max))/2:(Number.isFinite(Number(min))?Number(min):(Number.isFinite(Number(max))?Number(max):0));
+ const c=item.commissions||{};
+ const delivery=scheme==='fbo'
+  ? Number(c.fboDeliveryToCustomer||0)+midpoint(c.fboDirectFlowMin,c.fboDirectFlowMax)
+  : Number(c.fbsFirstMileMin||0)+midpoint(c.fbsDirectFlowMin,c.fbsDirectFlowMax)+Number(c.fbsDeliveryToCustomer||0);
  el('market').value='Ozon';
  el('commission').value=String(rate);
+ if(Number.isFinite(acquiring)&&acquiring>=0)el('marketplaceAcquiring').value=String(acquiring);
+ el('marketplaceDelivery').value=String(Math.max(0,delivery));
  calc();
- el('ozonApplyStatus').textContent='Подставлена комиссия '+rate+'% для '+(item.offerId||('товара '+item.productId))+' ('+scheme.toUpperCase()+'). Логистика, хранение и возвраты не изменены.';
+ el('ozonApplyStatus').textContent='Подставлены комиссия '+rate+'%, эквайринг '+(Number.isFinite(acquiring)?money(acquiring):'не получен')+' и расчётная доставка/транзит '+money(delivery)+' для '+(item.offerId||('товара '+item.productId))+' ('+scheme.toUpperCase()+'). Возвраты, хранение и приёмка требуют отдельного ввода.';
 }
 function renderOzonSnapshot(snapshot){
  const node=el('ozonTariffDetails');
