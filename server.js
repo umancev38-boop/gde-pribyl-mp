@@ -294,6 +294,10 @@ function normalizePhone(value) {
   return digits.length>=10&&digits.length<=15?digits:"";
 }
 
+// Owner access is disabled until OWNER_PHONE is explicitly configured in Render.
+// Fail closed: an empty or invalid value never grants administrative privileges.
+const OWNER_PHONE = normalizePhone(process.env.OWNER_PHONE);
+
 async function requireUser(req,res,next) {
   if(!pool) return res.status(503).json({error:"База данных не настроена."});
   try {
@@ -331,7 +335,8 @@ async function replaceRecoveryCodes(userId, db = pool) {
   return codes;
 }
 function authUserPayload(user) {
-  return { id: user.id, email: user.email || null, phone: user.phone, phoneVerified: Boolean(user.phone_verified) };
+  const isOwner = Boolean(OWNER_PHONE && normalizePhone(user.phone) === OWNER_PHONE);
+  return { id: user.id, email: user.email || null, phone: user.phone, phoneVerified: Boolean(user.phone_verified), role: isOwner ? "owner" : "user", isOwner };
 }
 function authValidationError(res, phone, password) {
   if (!phone) {
@@ -514,7 +519,32 @@ app.put("/api/auth/phone", rateLimit({ max: 5, windowMs: 600000 }), requireUser,
 
 app.get("/api/auth/me",requireUser,async(req,res)=>{
   res.setHeader("Cache-Control","no-store, private");
-  res.json({user:req.user,...await accountPlan(req.user.id)});
+  res.json({user:{...req.user,...authUserPayload(req.user)},...await accountPlan(req.user.id)});
+});
+
+// Read-only owner dashboard summary. No customer PII, credentials, or payment secrets.
+app.get("/api/admin/overview",requireUser,async(req,res)=>{
+  const isOwner = Boolean(OWNER_PHONE && normalizePhone(req.user.phone) === OWNER_PHONE);
+  if (!isOwner) return res.status(403).json({error:"Недостаточно прав."});
+  try {
+    const [users,payments,subscriptions,integrations] = await Promise.all([
+      pool.query("SELECT COUNT(*)::int AS total FROM users"),
+      pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status='paid')::int AS paid FROM payments"),
+      pool.query("SELECT COUNT(*)::int AS active FROM subscriptions WHERE expires_at>NOW()"),
+      pool.query("SELECT COUNT(*)::int AS total FROM marketplace_integrations")
+    ]);
+    res.setHeader("Cache-Control","no-store, private");
+    return res.json({
+      role:"owner",
+      users:users.rows[0].total,
+      payments:{total:payments.rows[0].total,paid:payments.rows[0].paid},
+      activeSubscriptions:subscriptions.rows[0].active,
+      marketplaceIntegrations:integrations.rows[0].total
+    });
+  } catch(error) {
+    console.error("Owner overview failed:",error.message);
+    return res.status(500).json({error:"Не удалось загрузить сводку владельца."});
+  }
 });
 app.post("/api/auth/logout",sameOrigin,async(req,res)=>{
   const token=cookieValue(req,SESSION_COOKIE);
