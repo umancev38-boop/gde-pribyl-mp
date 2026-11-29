@@ -38,7 +38,7 @@ test("sync uses collection-scoped legacy IDs and preserves re-added identical re
 test("backup restore validates size, shape, quotas and calculator values before writing", () => {
   assert.match(html, /if\(file\.size>1800000\)/);
   assert.match(html, /new TextEncoder\(\)\.encode\(raw\)\.length>1800000/);
-  assert.match(html, /!\[1,BACKUP_VERSION\]\.includes\(data\.backupVersion\)/);
+  assert.match(html, /!\[1,2,BACKUP_VERSION\]\.includes\(data\.backupVersion\)/);
   assert.match(html, /data\.products\.length>limits\.products\|\|data\.history\.length>limits\.history/);
   assert.match(html, /Object\.hasOwn\(item\.values,id\)/);
   assert.match(html, /item\.values\[id\]\.length<=100/);
@@ -46,8 +46,8 @@ test("backup restore validates size, shape, quotas and calculator values before 
 
 test("backup restore rolls back all local datasets if any storage write fails", () => {
   const restore = html.slice(html.indexOf("el('importData').addEventListener"), html.indexOf("function mergeUnique"));
-  assert.ok(restore.indexOf("previousProducts=localStorage.getItem(PRODUCT_KEY)") < restore.indexOf("localStorage.setItem(PRODUCT_KEY,JSON.stringify(data.products))"));
-  assert.ok(restore.indexOf("localStorage.setItem(PRODUCT_KEY,JSON.stringify(data.products))") < restore.indexOf("localStorage.setItem(HISTORY_KEY,JSON.stringify(data.history))"));
+  assert.ok(restore.indexOf("previousProducts=localStorage.getItem(PRODUCT_KEY)") < restore.indexOf("localStorage.setItem(PRODUCT_KEY,JSON.stringify(migratedProducts))"));
+  assert.ok(restore.indexOf("localStorage.setItem(PRODUCT_KEY,JSON.stringify(data.products))") < restore.indexOf("localStorage.setItem(HISTORY_KEY,JSON.stringify(migratedHistory))"));
   assert.match(restore, /previousProducts===null\?localStorage\.removeItem\(PRODUCT_KEY\):localStorage\.setItem\(PRODUCT_KEY,previousProducts\)/);
   assert.match(restore, /previousHistory===null\?localStorage\.removeItem\(HISTORY_KEY\):localStorage\.setItem\(HISTORY_KEY,previousHistory\)/);
   assert.match(restore, /previousDeleted===null\?localStorage\.removeItem\(DELETED_KEY\):localStorage\.setItem\(DELETED_KEY,previousDeleted\)/);
@@ -109,7 +109,7 @@ test("reset example button clears every numeric calculator field and recalculate
   assert.match(reset, /field\.value=''/);
   assert.match(reset, /calc\(\)/);
   assert.match(reset, /addEventListener\('click',resetExample\)/);
-  for (const id of ["price","cost","commission","logistics","ads","other","storage","packaging","returns","tax","quantity"]) {
+  for (const id of ["price","cost","commission","logistics","marketplaceAcquiring","marketplaceDelivery","ads","other","storage","packaging","returns","buyoutRate","returnCostPerNonBuyout","tax","quantity"]) {
     assert.match(html, new RegExp('id="'+id+'" type="number"'));
   }
 });
