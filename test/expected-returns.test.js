@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 
 test("expected return cost is allocated per successful buyout", () => {
-  assert.match(html, /const expectedReturns=returnCost\*\(1-buyout\)\/buyout/);
+  assert.match(html, /expectedReturns=returnCost\*\(1-buyout\)\/buyout/);
   assert.match(html, /buyoutRate:raw\.buyoutRate,returnCostPerNonBuyout:returnCost,manualReturns:manualRet,expectedReturns/);
   assert.match(html, /id="buyoutRate"/);
   assert.match(html, /id="returnCostPerNonBuyout"/);
