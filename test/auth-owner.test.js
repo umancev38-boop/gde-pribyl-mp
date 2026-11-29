@@ -19,3 +19,9 @@ test("owner overview is authenticated, owner-only, read-only, and excludes custo
   assert.ok(!/SELECT\s+.*(phone|email|password|encrypted_credentials)/i.test(route[0]), "overview must not retrieve customer PII or secrets");
   assert.ok(!/INSERT|UPDATE|DELETE/i.test(route[0]), "overview must remain read-only");
 });
+
+test("owner mode is visibly identified in the signed-in account badge", () => {
+  const page = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.ok(page.includes("accountUser.isOwner?' · РЕЖИМ ВЛАДЕЛЬЦА':'"));
+  assert.ok(page.includes("el('ownerPanel').hidden=!Boolean(accountUser?.isOwner)"));
+});
