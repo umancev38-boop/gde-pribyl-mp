@@ -5,10 +5,9 @@
   "description": "Backend API for Где прибыль МП",
   "type": "module",
   "scripts": {
-    "start": "node server.js",
+    "start": "node --check server.js && node server.js",
     "check": "node --check server.js",
-    "test": "node --test",
-    "prestart": "npm run check"
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"
