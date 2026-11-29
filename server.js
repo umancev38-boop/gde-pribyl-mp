@@ -568,18 +568,20 @@ app.get("/api/admin/overview",rateLimit({ max: 10, windowMs: 60000 }),requireUse
   const isOwner = Boolean(OWNER_PHONE && normalizePhone(req.user.phone) === OWNER_PHONE);
   if (!isOwner) return res.status(403).json({error:"Недостаточно прав."});
   try {
-    const [users,payments,subscriptions,integrations] = await Promise.all([
-      pool.query("SELECT COUNT(*)::int AS total FROM users"),
-      pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status='paid')::int AS paid FROM payments"),
+    const [users,payments,subscriptions,planCounts,integrations] = await Promise.all([
+      pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE created_at>=NOW()-INTERVAL '30 days')::int AS new_last_30_days FROM users"),
+      pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status='paid')::int AS paid, COUNT(*) FILTER (WHERE status='pending')::int AS pending, COALESCE(SUM(amount) FILTER (WHERE status='paid'),0)::numeric(14,2)::text AS revenue FROM payments"),
       pool.query("SELECT COUNT(*)::int AS active FROM subscriptions WHERE expires_at>NOW()"),
+      pool.query("SELECT plan_code,COUNT(*)::int AS active FROM subscriptions WHERE expires_at>NOW() GROUP BY plan_code ORDER BY plan_code"),
       pool.query("SELECT COUNT(*)::int AS total FROM marketplace_integrations")
     ]);
     res.setHeader("Cache-Control","no-store, private");
     return res.json({
       role:"owner",
-      users:users.rows[0].total,
-      payments:{total:payments.rows[0].total,paid:payments.rows[0].paid},
+      users:{total:users.rows[0].total,newLast30Days:users.rows[0].new_last_30_days},
+      payments:{total:payments.rows[0].total,paid:payments.rows[0].paid,pending:payments.rows[0].pending,revenue:payments.rows[0].revenue},
       activeSubscriptions:subscriptions.rows[0].active,
+      subscriptionsByPlan:Object.fromEntries(planCounts.rows.map(row=>[row.plan_code,row.active])),
       marketplaceIntegrations:integrations.rows[0].total
     });
   } catch(error) {
