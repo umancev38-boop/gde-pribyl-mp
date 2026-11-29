@@ -110,7 +110,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <div class="field"><label for="tax">Налог, % от цены</label><input id="tax" type="number" min="0" max="100" step="0.1" value="6"></div>
 <div class="field"><label for="quantity">Количество продаж</label><input id="quantity" type="number" min="1" step="1" value="1"></div>
 </div>
-<div class="actions"><button id="reset" class="secondary" type="button">Сбросить пример</button><button id="copy" type="button">Скопировать расчёт</button><button id="saveProduct" type="button">Сохранить товар</button><button id="saveCalc" class="secondary" type="button">В историю</button></div>
+<div class="actions"><button id="reset" class="secondary" type="button">Очистить все поля</button><button id="copy" type="button">Скопировать расчёт</button><button id="saveProduct" type="button">Сохранить товар</button><button id="saveCalc" class="secondary" type="button">В историю</button></div>
 <div class="backup"><p><b>Резервная копия.</b> Сохрани товары и историю в файл, чтобы перенести их на другой телефон или восстановить после очистки браузера.</p><div class="actions"><button id="exportData" class="secondary" type="button">Скачать копию</button><label class="fileButton" for="importData">Восстановить из файла</label><input id="importData" type="file" accept="application/json,.json" hidden></div><div id="backupStatus" class="status" role="status" aria-live="polite"></div></div>
 </section>
 <aside class="panel">
@@ -135,7 +135,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 
 <section class="panel proFeature" id="targetPricePanel" aria-labelledby="targetPriceTitle">
 <h2 id="targetPriceTitle">Цена под целевую маржу · PRO</h2>
-<p class="recordsIntro">Укажи желаемую маржинальность. Сервис рассчитает цену продажи с учётом закупки, комиссии, налога и расходов на единицу.</p>
+<p class="recordsIntro">Расчёт учитывает комиссию, налог, закупку, логистику, рекламу, хранение, упаковку и ожидаемые расходы на невыкуп при указанном проценте выкупа.</p>
 <div id="targetPriceLockNotice" class="tariffStatus warn">Расчёт целевой цены доступен в PRO и BUSINESS.</div>
 <div id="targetPriceContent" hidden><div class="field"><label for="targetMargin">Целевая маржинальность, %</label><input id="targetMargin" type="number" min="0" max="90" step="0.5" value="20"></div><div class="result"><div id="targetPriceResult" class="profit">—</div><small id="targetPriceHint">Рекомендуемая цена продажи</small></div></div></section>
 <section class="panel tariffPanel" aria-labelledby="tariffTitle">
@@ -317,7 +317,7 @@ let PRODUCT_KEY=PRODUCT_KEY_BASE, HISTORY_KEY=HISTORY_KEY_BASE;
 const DELETED_KEY_BASE='gde_pribyl_mp_deleted_v1';
 let DELETED_KEY=DELETED_KEY_BASE;
 const recordsPanel=document.querySelector('.records');recordsPanel.style.display='none';
-const BACKUP_VERSION=2;
+const BACKUP_VERSION=3;
 let currentPlan='free';
 const PLAN_LIMITS={free:{products:5,history:20},pro:{products:200,history:1000},business:{products:5000,history:10000}};
 const PLAN_RANK={free:0,pro:1,business:2};
@@ -333,7 +333,7 @@ function calc(){
  const p=raw.price,c=raw.cost,r=raw.commission/100,l=raw.logistics,acq=raw.marketplaceAcquiring,delivery=raw.marketplaceDelivery,a=raw.ads,o=raw.other,s=raw.storage,pack=raw.packaging,buyout=raw.buyoutRate/100,returnCost=raw.returnCostPerNonBuyout,manualRet=raw.returns,t=raw.tax/100,q=raw.quantity;
  const numericIds=ids.filter(id=>id!=='market');
  const numericOk=numericIds.every(id=>el(id).value.trim()!==''&&Number.isFinite(raw[id])&&raw[id]>=0);
- const valid=numericOk&&p>0&&raw.commission<=100&&raw.tax<=100&&raw.buyoutRate>0&&raw.buyoutRate<=100&&r+t<1&&Number.isSafeInteger(q)&&q>=1;
+ const valid=numericOk&&p>0&&raw.commission<=100&&raw.tax<=100&&raw.buyoutRate>=0.1&&raw.buyoutRate<=100&&r+t<1&&Number.isSafeInteger(q)&&q>=1;
  const fee=p*r,tax=p*t,expectedReturns=returnCost*(1-buyout)/buyout,ret=manualRet+expectedReturns,ops=l+acq+delivery+a+o+s+pack+ret,expenses=c+fee+tax+ops,profit=p-expenses,margin=p?profit/p*100:0;
  const denom=1-r-t,be=valid?(c+ops)/denom:NaN;
  el('profit').textContent=valid?show(profit):'Проверь данные';el('profit').className='profit '+(valid&&profit>=0?'positive':'negative');
@@ -391,22 +391,25 @@ el('importData').addEventListener('change',async event=>{
   const raw=await file.text();
   if(new TextEncoder().encode(raw).length>1800000)throw new Error('Размер резервной копии превышает 1,8 МБ.');
   const data=JSON.parse(raw);
-  if(data.app!=='Где прибыль МП'||![1,BACKUP_VERSION].includes(data.backupVersion)||!Array.isArray(data.products)||!Array.isArray(data.history))throw new Error('Неверный формат резервной копии.');
+  if(data.app!=='Где прибыль МП'||![1,2,BACKUP_VERSION].includes(data.backupVersion)||!Array.isArray(data.products)||!Array.isArray(data.history))throw new Error('Неверный формат резервной копии.');
   const limits=accountLimits||PLAN_LIMITS[currentPlan];
   if(data.products.length>limits.products||data.history.length>limits.history)throw new Error('Резервная копия превышает лимиты текущего тарифа. Данные не изменены.');
   const importedDeletedIds=data.backupVersion>=2?data.deletedIds:[];
   if(!Array.isArray(importedDeletedIds)||importedDeletedIds.length>50000||importedDeletedIds.some(id=>typeof id!=='string'||id.length<1||id.length>128))throw new Error('Список удалённых записей в резервной копии повреждён.');
+  const legacyOptional=['marketplaceAcquiring','marketplaceDelivery',...(data.backupVersion<3?['buyoutRate','returnCostPerNonBuyout']:[])];
   const validRows=(arr,isProduct)=>arr.every(item=>{
    if(!item||typeof item!=='object'||Array.isArray(item)||!item.values||typeof item.values!=='object'||Array.isArray(item.values)||typeof item.market!=='string')return false;
    if(isProduct&&(typeof item.name!=='string'||!item.name.trim()))return false;
-   return ids.every(id=>(Object.hasOwn(item.values,id)||['marketplaceAcquiring','marketplaceDelivery'].includes(id))&&(!Object.hasOwn(item.values,id)||(typeof item.values[id]==='string'&&item.values[id].length<=100)));
+   return ids.every(id=>(Object.hasOwn(item.values,id)||legacyOptional.includes(id))&&(!Object.hasOwn(item.values,id)||(typeof item.values[id]==='string'&&item.values[id].length<=100)));
   });
   if(!validRows(data.products,true)||!validRows(data.history,false))throw new Error('Файл повреждён или имеет неподдерживаемую структуру.');
+  const migrateRows=rows=>rows.map(item=>({...item,values:{marketplaceAcquiring:'0',marketplaceDelivery:'0',buyoutRate:'100',returnCostPerNonBuyout:'0',...item.values}}));
+  const migratedProducts=migrateRows(data.products),migratedHistory=migrateRows(data.history);
   if(!confirm('Восстановить резервную копию? Текущие товары и история будут заменены данными из файла.'))return;
   const previousProducts=localStorage.getItem(PRODUCT_KEY),previousHistory=localStorage.getItem(HISTORY_KEY),previousDeleted=localStorage.getItem(DELETED_KEY);
   try{
-   localStorage.setItem(PRODUCT_KEY,JSON.stringify(data.products));
-   localStorage.setItem(HISTORY_KEY,JSON.stringify(data.history));
+   localStorage.setItem(PRODUCT_KEY,JSON.stringify(migratedProducts));
+   localStorage.setItem(HISTORY_KEY,JSON.stringify(migratedHistory));
    localStorage.setItem(DELETED_KEY,JSON.stringify(importedDeletedIds));
   }catch(storageError){
    try{previousProducts===null?localStorage.removeItem(PRODUCT_KEY):localStorage.setItem(PRODUCT_KEY,previousProducts)}catch{}
@@ -419,7 +422,7 @@ el('importData').addEventListener('change',async event=>{
  }catch(err){el('backupStatus').textContent='Ошибка: '+err.message;}
  finally{event.target.value='';}
 });
-el('copy').addEventListener('click',async()=>{const x=calc();if(!x.valid){el('copy').textContent='Проверь данные';setTimeout(()=>el('copy').textContent='Скопировать расчёт',1600);return}const s=`Где прибыль МП — расчёт\nПлощадка: ${x.market}\nЦена: ${money(x.price)}\nЗакупка: ${money(x.cost)}\nКомиссия: ${x.commission}%\nЛогистика: ${money(x.logistics)}\nРеклама: ${money(x.ads)}\nПрочие расходы: ${money(x.other)}\nХранение: ${money(x.storage)}\nУпаковка и маркировка: ${money(x.packaging)}\nРезерв на возвраты и брак: ${money(x.returns)}\nНалог: ${x.tax}%\nПрибыль с единицы: ${money(x.profit)}\nМаржинальность: ${x.margin.toFixed(1)}%\nПродаж: ${x.quantity}\nПрибыль на объём: ${money(x.total)}`;try{await navigator.clipboard.writeText(s);el('copy').textContent='Скопировано!';setTimeout(()=>el('copy').textContent='Скопировать расчёт',1600)}catch(e){el('copy').textContent='Не удалось скопировать'}});
+el('copy').addEventListener('click',async()=>{const x=calc();if(!x.valid){el('copy').textContent='Проверь данные';setTimeout(()=>el('copy').textContent='Скопировать расчёт',1600);return}const s=`Где прибыль МП — расчёт\nПлощадка: ${x.market}\nЦена: ${money(x.price)}\nЗакупка: ${money(x.cost)}\nКомиссия: ${x.commission}%\nЛогистика: ${money(x.logistics)}\nЭквайринг: ${money(x.marketplaceAcquiring)}\nДоставка и транзит: ${money(x.marketplaceDelivery)}\nРеклама: ${money(x.ads)}\nПрочие расходы: ${money(x.other)}\nХранение: ${money(x.storage)}\nУпаковка и маркировка: ${money(x.packaging)}\nПроцент выкупа: ${x.buyoutRate}%\nРасход на один невыкуп: ${money(x.returnCostPerNonBuyout)}\nОжидаемые расходы на невыкуп: ${money(x.expectedReturns)}\nДополнительный резерв возвратов и брака: ${money(x.manualReturns)}\nВсего возвраты и невыкупы: ${money(x.returns)}\nНалог: ${x.tax}%\nПрибыль с выкупленной единицы: ${money(x.profit)}\nМаржинальность: ${x.margin.toFixed(1)}%\nКоличество выкупленных продаж: ${x.quantity}\nПрибыль на объём: ${money(x.total)}`;try{await navigator.clipboard.writeText(s);el('copy').textContent='Скопировано!';setTimeout(()=>el('copy').textContent='Скопировать расчёт',1600)}catch(e){el('copy').textContent='Не удалось скопировать'}});
 
 // Импорт тарифов Wildberries из официальных JSON-ответов. Секретный API-ключ здесь не используется.
 const WB_COMMISSION_KEY_BASE='gde_pribyl_mp_wb_commissions_v1';
