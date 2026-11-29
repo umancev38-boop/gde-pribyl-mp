@@ -230,7 +230,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 </div>
 <div class="accountActions"><button id="logoutAccount" type="button" class="secondary" hidden>Выйти</button><button id="syncAccount" type="button" class="secondary" hidden>Синхронизировать данные</button></div>
 <p id="accountMeta" class="accountMeta">Не выполнен вход. Локальные данные остаются на этом устройстве.</p>
-<div id="ownerPanel" class="ownerPanel" hidden><h3 style="margin:0 0 6px">Панель владельца</h3><p class="accountMeta">Защищённая сводка проекта. Доступна только аккаунту владельца.</p><div class="ownerGrid"><div class="ownerMetric"><span>Аккаунты</span><strong id="ownerUsers">—</strong></div><div class="ownerMetric"><span>Платежи</span><strong id="ownerPayments">—</strong></div><div class="ownerMetric"><span>Оплачено</span><strong id="ownerPaid">—</strong></div><div class="ownerMetric"><span>Активные подписки</span><strong id="ownerSubscriptions">—</strong></div><div class="ownerMetric"><span>Подключения маркетплейсов</span><strong id="ownerIntegrations">—</strong></div></div><div class="accountActions"><button id="refreshOwnerOverview" type="button" class="secondary">Обновить сводку</button></div><p id="ownerStatus" class="accountStatus" role="status" aria-live="polite"></p></div>
+<div id="ownerPanel" class="ownerPanel" hidden><h3 style="margin:0 0 6px">Панель владельца</h3><p class="accountMeta">Защищённая сводка проекта. Доступна только аккаунту владельца.</p><div class="ownerGrid"><div class="ownerMetric"><span>Аккаунты всего</span><strong id="ownerUsers">—</strong></div><div class="ownerMetric"><span>Новые аккаунты · 30 дней</span><strong id="ownerNewUsers">—</strong></div><div class="ownerMetric"><span>Платежи всего</span><strong id="ownerPayments">—</strong></div><div class="ownerMetric"><span>Оплачено</span><strong id="ownerPaid">—</strong></div><div class="ownerMetric"><span>Ожидают оплаты</span><strong id="ownerPending">—</strong></div><div class="ownerMetric"><span>Выручка по оплаченным платежам</span><strong id="ownerRevenue">—</strong></div><div class="ownerMetric"><span>Активные подписки</span><strong id="ownerSubscriptions">—</strong></div><div class="ownerMetric"><span>Подписки по тарифам</span><strong id="ownerPlans">—</strong></div><div class="ownerMetric"><span>Подключения маркетплейсов</span><strong id="ownerIntegrations">—</strong></div></div><div class="accountActions"><button id="refreshOwnerOverview" type="button" class="secondary">Обновить сводку</button></div><p id="ownerStatus" class="accountStatus" role="status" aria-live="polite"></p></div>
 <div id="accountStatus" class="accountStatus" role="status" aria-live="polite"></div>
 </section>
 
@@ -700,10 +700,14 @@ async function refreshOwnerOverview(){
  try{
   const data=await apiRequest('/api/admin/overview');
   if(!accountUser?.isOwner)return;
-  el('ownerUsers').textContent=String(data.users??'—');
+  el('ownerUsers').textContent=String(data.users?.total??'—');
+  el('ownerNewUsers').textContent=String(data.users?.newLast30Days??'—');
   el('ownerPayments').textContent=String(data.payments?.total??'—');
   el('ownerPaid').textContent=String(data.payments?.paid??'—');
+  el('ownerPending').textContent=String(data.payments?.pending??'—');
+  el('ownerRevenue').textContent=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:2}).format(Number(data.payments?.revenue||0));
   el('ownerSubscriptions').textContent=String(data.activeSubscriptions??'—');
+  el('ownerPlans').textContent=Object.entries(data.subscriptionsByPlan||{}).map(([plan,count])=>plan.toUpperCase()+': '+count).join(' · ')||'Нет активных';
   el('ownerIntegrations').textContent=String(data.marketplaceIntegrations??'—');
   status.textContent='Сводка обновлена.';
  }catch(error){status.textContent='Не удалось загрузить сводку: '+error.message;status.className='accountStatus warn'}
