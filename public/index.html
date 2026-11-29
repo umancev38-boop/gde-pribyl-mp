@@ -256,7 +256,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <div class="field"><label for="ozonScheme">Схема продажи</label><select id="ozonScheme"><option value="fbo">FBO</option><option value="fbs">FBS</option></select></div>
 <div class="accountActions"><button id="applyOzonCommission" type="button" disabled>Подставить комиссию в калькулятор</button></div>
 <p id="ozonApplyStatus" class="accountStatus" role="status" aria-live="polite">Комиссия будет подставлена только после выбора товара и схемы.</p>
-<p class="hint">Из Seller API v5 показываются отдельные составляющие: эквайринг, доставка до покупателя, транзитные диапазоны, первая миля FBS и возвраты. Калькулятор автоматически подставляет только процент комиссии. Не складывай все значения в одну строку логистики: это разные этапы, а часть диапазонов зависит от маршрута и может быть нулевой или предварительной. Итоговые расходы сверяй с начислениями в кабинете Ozon.</p>
+<p class="hint">Из Seller API v5 показываются отдельные составляющие: эквайринг, доставка до покупателя, транзитные диапазоны, первая миля FBS и возвраты. Калькулятор подставляет процент комиссии, сумму эквайринга и фиксированную доставку. Диапазоны транзита и первой мили не усредняются: это не гарантированные расходы на каждую продажу. Возвраты, хранение и приёмку учитывай отдельно по фактической статистике. Итог сверяй с начислениями в кабинете Ozon.</p>
 <p id="ozonTariffDetails" class="hint" style="white-space:pre-line;max-height:220px;overflow:auto"></p>
 </div>
 </div>
@@ -340,7 +340,7 @@ function calc(){
  el('margin').textContent=valid?margin.toFixed(1).replace('.',',')+'%':'—';el('total').textContent=valid?show(profit*q):'—';el('expenses').textContent=valid?show(expenses*q):'—';el('expensePerUnit').textContent=valid?show(expenses):'—';el('breakeven').textContent=valid?show(be):'—';
  el('feeValue').textContent=valid?show(fee):'—';el('taxValue').textContent=valid?show(tax):'—';el('costValue').textContent=valid?show(c):'—';el('opsValue').textContent=valid?show(ops):'—';
  el('marketLabel').textContent=el('market').value+' · по введённым параметрам';
- el('validation').textContent=valid?'Важно: предварительная модель. Тарифы WB подставляются только после загрузки официальных JSON-ответов API. Для Ozon пока используются введённые вручную ставки. Проверь актуальные удержания в кабинете продавца.':'Проверь данные: цена должна быть больше нуля; расходы не могут быть отрицательными; комиссия и налог должны быть от 0 до 100%, а вместе меньше 100%; количество продаж должно быть целым числом не меньше 1.';
+ el('validation').textContent=valid?'Важно: предварительная модель. Тарифы WB подставляются только после загрузки официальных JSON-ответов API. Для Ozon подставляются фиксированные доступные комиссии, эквайринг и доставка; диапазоны транзита и первая миля не усредняются автоматически. Возвраты, хранение, приёмка и прочие удержания требуют отдельной проверки в кабинете продавца.':'Проверь данные: цена должна быть больше нуля; расходы не могут быть отрицательными; комиссия и налог должны быть от 0 до 100%, а вместе меньше 100%; количество продаж должно быть целым числом не меньше 1.';
  return {market:el('market').value,price:p,cost:c,commission:raw.commission,logistics:l,marketplaceAcquiring:acq,marketplaceDelivery:delivery,ads:a,other:o,storage:s,packaging:pack,returns:ret,tax:raw.tax,quantity:q,profit,margin,total:profit*q,expenses,expensesPerUnit:expenses,expensesTotal:expenses*q,breakeven:be,valid};
 }
 function resetExample(){
@@ -936,18 +936,26 @@ function applyOzonCommission(){
   el('ozonApplyStatus').textContent='Для выбранного товара нет корректной комиссии '+scheme.toUpperCase()+'. Значение не подставлено.';
   return;
  }
- const acquiring=Number(item.acquiring);
- const midpoint=(min,max)=>Number.isFinite(Number(min))&&Number.isFinite(Number(max))?(Number(min)+Number(max))/2:(Number.isFinite(Number(min))?Number(min):(Number.isFinite(Number(max))?Number(max):0));
+ const acquiring=item.acquiring===null||item.acquiring===undefined?null:Number(item.acquiring);
  const c=item.commissions||{};
+ // Apply only fixed, explicit delivery charges. Min/max transit and first-mile
+ // values are ranges, not a guaranteed per-sale charge; never average them silently.
  const delivery=scheme==='fbo'
-  ? Number(c.fboDeliveryToCustomer||0)+midpoint(c.fboDirectFlowMin,c.fboDirectFlowMax)
-  : Number(c.fbsFirstMileMin||0)+midpoint(c.fbsDirectFlowMin,c.fbsDirectFlowMax)+Number(c.fbsDeliveryToCustomer||0);
+  ? Number(c.fboDeliveryToCustomer||0)
+  : Number(c.fbsDeliveryToCustomer||0);
+ const transitMin=scheme==='fbo'?c.fboDirectFlowMin:c.fbsDirectFlowMin;
+ const transitMax=scheme==='fbo'?c.fboDirectFlowMax:c.fbsDirectFlowMax;
+ const firstMileMin=scheme==='fbs'?c.fbsFirstMileMin:null;
+ const firstMileMax=scheme==='fbs'?c.fbsFirstMileMax:null;
  el('market').value='Ozon';
  el('commission').value=String(rate);
- if(Number.isFinite(acquiring)&&acquiring>=0)el('marketplaceAcquiring').value=String(acquiring);
+ if(acquiring!==null&&Number.isFinite(acquiring)&&acquiring>=0)el('marketplaceAcquiring').value=String(acquiring);
  el('marketplaceDelivery').value=String(Math.max(0,delivery));
  calc();
- el('ozonApplyStatus').textContent='Подставлены комиссия '+rate+'%, эквайринг '+(Number.isFinite(acquiring)?money(acquiring):'не получен')+' и расчётная доставка/транзит '+money(delivery)+' для '+(item.offerId||('товара '+item.productId))+' ('+scheme.toUpperCase()+'). Возвраты, хранение и приёмка требуют отдельного ввода.';
+ const ranges=[];
+ if(transitMin!==null&&transitMin!==undefined||transitMax!==null&&transitMax!==undefined)ranges.push('транзит '+money(Number(transitMin)||0)+'–'+money(Number(transitMax)||0));
+ if(firstMileMin!==null||firstMileMax!==null)ranges.push('первая миля '+money(Number(firstMileMin)||0)+'–'+money(Number(firstMileMax)||0));
+ el('ozonApplyStatus').textContent='Подставлены комиссия '+rate+'%, фиксированная доставка '+money(delivery)+(acquiring!==null?', эквайринг '+money(acquiring):', эквайринг не получен')+' для '+(item.offerId||('товара '+item.productId))+' ('+scheme.toUpperCase()+'). '+(ranges.length?'Диапазоны, не включённые автоматически: '+ranges.join('; ')+'. ':'')+'Возвраты, хранение и прочие удержания требуют отдельного ввода по фактическим данным.';
 }
 function renderOzonSnapshot(snapshot){
  const node=el('ozonTariffDetails');
