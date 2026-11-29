@@ -454,17 +454,25 @@ function setStorageScope(userId){
  renderRecords();renderBusinessDashboard();
 }
 const parseWBNumber=value=>{
- if(value===null||value===undefined||value==='')return 0;
- const n=Number(String(value).replace(/\s/g,'').replace(',','.').replace('%',''));
- return Number.isFinite(n)?n:0;
+ if(value===null||value===undefined||value==='')return null;
+ const normalized=String(value).trim().replace(/\s/g,'').replace(',','.').replace('%','');
+ if(!/^-?(?:\d+\.?\d*|\.\d+)$/.test(normalized))return null;
+ const n=Number(normalized);
+ return Number.isFinite(n)?n:null;
 };
-const getWBReport=data=>Array.isArray(data)?data:(Array.isArray(data?.report)?data.report:(Array.isArray(data?.categories)?data.categories:[]));
-const getWBWarehouses=data=>data?.response?.data?.warehouseList||data?.data?.warehouseList||data?.warehouses||[];
+const getWBReport=data=>{
+ const rows=Array.isArray(data)?data:(Array.isArray(data?.report)?data.report:(Array.isArray(data?.categories)?data.categories:[]));
+ return rows.filter(row=>row&&typeof row==='object');
+};
+const getWBWarehouses=data=>{
+ const rows=data?.response?.data?.warehouseList||data?.data?.warehouseList||data?.warehouses||[];
+ return Array.isArray(rows)?rows.filter(row=>row&&typeof row==='object'):[];
+};
 function setWBStatus(message,isWarn=true){
  const node=el('wbTariffStatus');node.textContent=message;node.className='tariffStatus'+(isWarn?' warn':'');
 }
 function refreshWBCategories(){
- const select=el('wbCategory');select.replaceChildren();
+ const select=el('wbCategory'),previous=select.value;select.replaceChildren();
  const rows=getWBReport(wbCommissions);
  if(!rows.length){select.disabled=true;select.add(new Option('В файле не найдены комиссии',''));return}
  const unique=new Map();
@@ -474,31 +482,39 @@ function refreshWBCategories(){
   if(!unique.has(key))unique.set(key,{label,row});
  });
  [...unique.entries()].forEach(([key,item])=>select.add(new Option(item.label,key)));
- select.disabled=false;
+ select.disabled=!unique.size;
+ if(unique.has(previous))select.value=previous;
 }
 function refreshWBWarehouses(){
- const select=el('wbWarehouse');select.replaceChildren();
+ const select=el('wbWarehouse'),previous=select.value;select.replaceChildren();
  const rows=getWBWarehouses(wbBoxRates);
  if(!rows.length){select.disabled=true;select.add(new Option('В файле не найдены склады',''));return}
- rows.forEach((row,index)=>select.add(new Option(row.warehouseName||('Склад '+(index+1)),String(index))));
+ rows.forEach((row,index)=>select.add(new Option((row.warehouseName||('Склад '+(index+1)))+(row.geoName?' · '+row.geoName:''),String(index))));
  select.disabled=false;
+ if(Number.isInteger(Number(previous))&&Number(previous)>=0&&Number(previous)<rows.length)select.value=previous;
 }
 async function loadWBJson(inputId,kind){
  if(!hasPlan('pro')){setWBStatus('Импорт тарифов Wildberries доступен в PRO и BUSINESS.',true);return}
- const file=el(inputId).files?.[0];if(!file)return;
+ const input=el(inputId),file=input.files?.[0];if(!file)return;
  try{
+  if(file.size>5*1024*1024)throw new Error('Файл больше 5 МБ. Загрузи официальный JSON без лишних данных.');
   const data=JSON.parse(await file.text());
+  if(!data||typeof data!=='object')throw new Error('JSON должен содержать объект или массив.');
   if(kind==='commission'){
-   if(!getWBReport(data).length)throw new Error('Не найден массив report с комиссиями.');
-   wbCommissions=data;localStorage.setItem(WB_COMMISSION_KEY,JSON.stringify(data));refreshWBCategories();
+   const rows=getWBReport(data);
+   if(!rows.length||!rows.some(row=>row.subjectName||row.subjectID!==undefined||row.parentName))throw new Error('Не найден корректный массив report с категориями комиссий.');
+   localStorage.setItem(WB_COMMISSION_KEY,JSON.stringify(data));
+   wbCommissions=data;refreshWBCategories();
   }else{
-   if(!getWBWarehouses(data).length)throw new Error('Не найден response.data.warehouseList со складами.');
-   wbBoxRates=data;localStorage.setItem(WB_BOX_KEY,JSON.stringify(data));refreshWBWarehouses();
+   const rows=getWBWarehouses(data);
+   if(!rows.length||!rows.some(row=>row.warehouseName))throw new Error('Не найден корректный массив warehouseList со складами.');
+   localStorage.setItem(WB_BOX_KEY,JSON.stringify(data));
+   wbBoxRates=data;refreshWBWarehouses();
   }
   updateWBApplyState();
   setWBStatus('Данные '+(kind==='commission'?'комиссий':'тарифов складов')+' загружены из файла «'+file.name+'». Проверь категорию, склад и схему продаж.',false);
- }catch(error){setWBStatus('Не удалось прочитать файл: '+error.message,true)}
- finally{el(inputId).value=''}
+ }catch(error){setWBStatus('Не удалось загрузить файл: '+error.message,true)}
+ finally{input.value=''}
 }
 function hydrateWbApiSnapshot(snapshot){
  if(!snapshot||!Array.isArray(snapshot.categories)||!Array.isArray(snapshot.warehouses))return;
@@ -507,34 +523,42 @@ function hydrateWbApiSnapshot(snapshot){
  setWBStatus('Тарифы получены напрямую через Wildberries API: '+snapshot.categories.length+' категорий и '+snapshot.warehouses.length+' складов. Выбери категорию и склад, затем подставь тарифы.',false);
 }
 function updateWBApplyState(){
- el('applyWbTariffs').disabled=!(getWBReport(wbCommissions).length&&getWBWarehouses(wbBoxRates).length);
+ el('applyWbTariffs').disabled=!(getWBReport(wbCommissions).length&&getWBWarehouses(wbBoxRates).length&&!el('wbCategory').disabled&&!el('wbWarehouse').disabled);
 }
 function applyWBTariffs(){
  if(!hasPlan('pro')){setWBStatus('Импорт тарифов Wildberries доступен в PRO и BUSINESS.',true);return}
  const rows=getWBReport(wbCommissions),warehouses=getWBWarehouses(wbBoxRates);
- const chosen=rows.find(row=>String(row.subjectID??row.parentID)===el('wbCategory').value)||rows[0];
- const warehouse=warehouses[Number(el('wbWarehouse').value)];
- if(!chosen||!warehouse){setWBStatus('Выбери категорию и склад из загруженных данных.',true);return}
+ const chosen=rows.find((row,index)=>String(row.subjectID??row.parentID??index)===el('wbCategory').value);
+ const warehouseIndex=Number(el('wbWarehouse').value);
+ const warehouse=Number.isInteger(warehouseIndex)&&warehouseIndex>=0?warehouses[warehouseIndex]:null;
+ if(!chosen||!warehouse){setWBStatus('Выбери существующие категорию и склад из загруженных данных.',true);return}
  const scheme=el('wbScheme').value;
- // WB fields: kgvpMarketplace — модель со склада WB (FBW), kgvpSupplier — со склада продавца (FBS).
+ if(!['fbo','fbs'].includes(scheme)){setWBStatus('Неизвестная схема продаж. Выбери FBW или FBS.',true);return}
  const commission=parseWBNumber(scheme==='fbo'?chosen.kgvpMarketplace:chosen.kgvpSupplier);
- const liters=Math.max(0.1,parseWBNumber(el('wbLiters').value));
- const extraLiters=Math.max(0,liters-1);
+ const liters=parseWBNumber(el('wbLiters').value);
+ const storageDays=parseWBNumber(el('wbStorageDays').value);
+ const returnReserve=parseWBNumber(el('wbReturnReserve').value);
+ if(liters===null||liters<=0||storageDays===null||storageDays<0||!Number.isInteger(storageDays)||returnReserve===null||returnReserve<0){
+  setWBStatus('Проверь объём (больше 0 л), дни хранения (целое число от 0) и резерв логистики (неотрицательное число).',true);return;
+ }
+ if(commission===null||commission<=0||commission>100){setWBStatus('В выбранной категории отсутствует корректная комиссия '+(scheme==='fbo'?'kgvpMarketplace':'kgvpSupplier')+'. Выбери другую категорию или проверь выгрузку.',true);return}
  const deliveryBase=parseWBNumber(scheme==='fbo'?warehouse.boxDeliveryBase:warehouse.boxDeliveryMarketplaceBase);
  const deliveryLiter=parseWBNumber(scheme==='fbo'?warehouse.boxDeliveryLiter:warehouse.boxDeliveryMarketplaceLiter);
  const storageBase=parseWBNumber(warehouse.boxStorageBase),storageLiter=parseWBNumber(warehouse.boxStorageLiter);
- const storageDays=Math.max(0,Math.floor(parseWBNumber(el('wbStorageDays').value)));
+ if([deliveryBase,deliveryLiter,storageBase,storageLiter].some(value=>value===null||value<0)){
+  setWBStatus('В тарифе выбранного склада отсутствуют числовые ставки доставки или хранения. Выбери другой склад или обнови тарифы.',true);return;
+ }
+ const extraLiters=Math.max(0,liters-1);
  const logistics=deliveryBase+extraLiters*deliveryLiter;
-  const returnReserve=parseWBNumber(el('wbReturnReserve').value);
  const storage=(storageBase+extraLiters*storageLiter)*storageDays;
- if(!(commission>0)){setWBStatus('Для выбранной категории не найдено значение комиссии '+(scheme==='fbo'?'kgvpMarketplace':'kgvpSupplier')+'. Выбери другую категорию или проверь выгрузку.',true);return}
+ if(!Number.isFinite(logistics)||!Number.isFinite(storage)){setWBStatus('Не удалось рассчитать тарифы: проверь числовые значения в JSON.',true);return}
  el('commission').value=commission.toString();
  el('logistics').value=logistics.toFixed(2);
  el('returns').value=returnReserve.toFixed(2);
  el('storage').value=storage.toFixed(2);
  calc();
  const coefficient=scheme==='fbo'?warehouse.boxDeliveryCoefExpr:warehouse.boxDeliveryMarketplaceCoefExpr;
- setWBStatus('Подставлено: комиссия '+commission+'%; склад «'+(warehouse.warehouseName||'без названия')+'»; прямая доставка '+money(logistics)+'; резерв возвратов/брака '+money(returnReserve)+' на выкупленную единицу; хранение '+money(storage)+'. Резерв переносится в отдельную статью расходов и не смешивается с прямой логистикой. Он не рассчитывается автоматически по проценту выкупа или возвратов. Объём '+liters+' л, хранение '+storageDays+' дн. Коэффициент WB '+(coefficient??'не указан')+'% уже учтён в тарифных ставках по документации API. Проверь остальные расходы и нажми «Сохранить товар», если нужно.',false);
+ setWBStatus('Подставлено: комиссия '+commission+'%; склад «'+(warehouse.warehouseName||'без названия')+'»; прямая доставка '+money(logistics)+'; резерв возвратов/брака '+money(returnReserve)+' на выкупленную единицу; хранение '+money(storage)+'. Резерв не рассчитывается автоматически по проценту выкупа и не должен дублировать расходы на невыкуп. Объём '+liters+' л, хранение '+storageDays+' дн. Коэффициент WB '+(coefficient??'не указан')+'% уже учтён в тарифных ставках. Проверь остальные расходы перед сохранением.',false);
 }
 el('commissionFile').addEventListener('change',()=>loadWBJson('commissionFile','commission'));
 el('boxFile').addEventListener('change',()=>loadWBJson('boxFile','box'));
@@ -554,11 +578,7 @@ try{
  if(wbCommissions)refreshWBCategories();if(wbBoxRates)refreshWBWarehouses();
  updateWBApplyState();
  if(wbCommissions||wbBoxRates)setWBStatus('Найдены ранее загруженные данные WB на этом устройстве. Для применения проверь категорию, склад и параметры товара.',false);
-}catch(e){setWBStatus('Сохранённые данные тарифов повреждены. Загрузи JSON-файлы заново.',true)}
-
-calc();renderRecords();
-
-
+}catch(e){wbCommissions=null;wbBoxRates=null;setWBStatus('Сохранённые данные тарифов повреждены. Загрузи JSON-файлы заново.',true)}
 function updateTargetPrice(){
  const target=Number(el('targetMargin').value),data=calc();
  if(!hasPlan('pro'))return;
