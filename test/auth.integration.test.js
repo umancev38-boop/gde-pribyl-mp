@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { PLAN_ENTITLEMENTS, normalizePlanCode, isWithinPlanLimits } from "../lib/entitlements.js";
@@ -74,29 +74,36 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
 
     testPool = new pg.Pool({ connectionString: databaseUrl });
     const originHeader = { Origin: origin };
-    const seedSmsCode = async (phone, code) => {
-      const salt = randomUUID();
-      const codeHash = createHash("sha256").update(salt + ":" + code).digest("hex");
-      await testPool.query(
-        "INSERT INTO phone_auth_codes(phone,code_hash,code_salt,expires_at,attempts,last_sent_at,created_at) VALUES($1,$2,$3,NOW()+INTERVAL '5 minutes',0,NOW(),NOW()) ON CONFLICT(phone) DO UPDATE SET code_hash=EXCLUDED.code_hash,code_salt=EXCLUDED.code_salt,expires_at=EXCLUDED.expires_at,attempts=0,last_sent_at=NOW(),created_at=NOW()",
-        [phone, codeHash, salt]
-      );
-    };
     const phone = "15551234567";
-    const code = "123456";
-    await seedSmsCode(phone, code);
-    const registration = await request("/api/auth/sms/verify", {
+    const password = "Initial-Test-Password-123";
+    const registration = await request("/api/auth/register", {
       method: "POST",
-      headers: { ...originHeader, "Content-Type": "application/json" },
-      body: JSON.stringify({ phone, code })
+      headers: originHeader,
+      body: JSON.stringify({ phone, password })
     });
-    assert.equal(registration.status, 200);
+    assert.equal(registration.status, 201);
     const registrationData = await registration.json();
     assert.equal(registrationData.plan, "free");
     assert.equal(registrationData.limits.products, 5);
     assert.equal(registrationData.user.phone, phone);
+    assert.equal(registrationData.user.phoneVerified, false, "phone is a login identifier and is not SMS-verified");
+    assert.equal(registrationData.recoveryCodes.length, 8, "registration must issue eight one-time recovery codes");
     const firstCookie = registration.headers.get("set-cookie")?.match(/gpm_session=([^;]+)/)?.[1];
     assert.ok(firstCookie, "registration must issue a session cookie");
+
+    const invalidLogin = await request("/api/auth/login", {
+      method: "POST",
+      headers: originHeader,
+      body: JSON.stringify({ phone, password: "Wrong-Password-123" })
+    });
+    assert.equal(invalidLogin.status, 401, "incorrect passwords must not create sessions");
+
+    const removedSmsEndpoint = await request("/api/auth/sms/request", {
+      method: "POST",
+      headers: originHeader,
+      body: JSON.stringify({ phone })
+    });
+    assert.equal(removedSmsEndpoint.status, 404, "SMS provider endpoints must be removed");
 
     const crossOriginPayment = await request("/api/payments/create", {
       method: "POST",
@@ -213,15 +220,14 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
     assert.ok(deletionData.products.some(item => item.id === "p-readded"), "a re-added identical product with a new ID must remain active");
     assert.deepEqual(new Set(deletionData.deletedIds), new Set(["p0", "h0"]));
 
-    await seedSmsCode(phone, code);
-    const repeatSmsLogin = await request("/api/auth/sms/verify", {
+    const repeatLogin = await request("/api/auth/login", {
       method: "POST",
-      headers: { ...originHeader, "Content-Type": "application/json" },
-      body: JSON.stringify({ phone, code })
+      headers: originHeader,
+      body: JSON.stringify({ phone, password })
     });
-    assert.equal(repeatSmsLogin.status, 200);
-    assert.equal(String((await repeatSmsLogin.json()).user.id), String(registrationData.user.id),
-      "a verified phone must return the existing account, not create a duplicate");
+    assert.equal(repeatLogin.status, 200);
+    assert.equal(String((await repeatLogin.json()).user.id), String(registrationData.user.id),
+      "logging in must return the existing account, not create a duplicate");
 
     const logout = await request("/api/auth/logout", {
       method: "POST",
@@ -232,11 +238,10 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
     const afterLogout = await request("/api/auth/me", { headers: { Cookie: "gpm_session=" + firstCookie } });
     assert.equal(afterLogout.status, 401);
 
-    await seedSmsCode(phone, code);
-    const login = await request("/api/auth/sms/verify", {
+    const login = await request("/api/auth/login", {
       method: "POST",
-      headers: { ...originHeader, "Content-Type": "application/json" },
-      body: JSON.stringify({ phone, code })
+      headers: originHeader,
+      body: JSON.stringify({ phone, password })
     });
     assert.equal(login.status, 200);
     const secondCookie = login.headers.get("set-cookie")?.match(/gpm_session=([^;]+)/)?.[1];
@@ -265,14 +270,15 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
     await activatePro(registrationData.user.id);
 
     const otherPhone = "15559876543";
-    await seedSmsCode(otherPhone, code);
-    const otherRegistration = await request("/api/auth/sms/verify", {
+    const otherPassword = "Other-Account-Password-123";
+    const otherRegistration = await request("/api/auth/register", {
       method: "POST",
-      headers: { ...originHeader, "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: otherPhone, code })
+      headers: originHeader,
+      body: JSON.stringify({ phone: otherPhone, password: otherPassword })
     });
-    assert.equal(otherRegistration.status, 200);
+    assert.equal(otherRegistration.status, 201);
     const otherRegistrationData = await otherRegistration.json();
+    assert.equal(otherRegistrationData.recoveryCodes.length, 8);
     const otherCookie = otherRegistration.headers.get("set-cookie")?.match(/gpm_session=([^;]+)/)?.[1];
     assert.ok(otherCookie);
 
@@ -325,6 +331,63 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
     assert.equal(ownerAfterOtherDisconnect.status, 200);
     assert.equal((await ownerAfterOtherDisconnect.json()).connections.ozon.connected, true,
       "another user must not be able to disconnect the owner's marketplace");
+
+    const passwordUpdate = await request("/api/auth/password", {
+      method: "PUT",
+      headers: { ...originHeader, Cookie: "gpm_session=" + secondCookie },
+      body: JSON.stringify({ password: "Updated-Password-456" })
+    });
+    assert.equal(passwordUpdate.status, 200);
+    const updatedPasswordData = await passwordUpdate.json();
+    assert.equal(updatedPasswordData.recoveryCodes.length, 8, "password changes must rotate recovery codes");
+
+    const rotatedCodes = await request("/api/auth/recovery-codes", {
+      method: "POST",
+      headers: { ...originHeader, Cookie: "gpm_session=" + secondCookie },
+      body: "{}"
+    });
+    assert.equal(rotatedCodes.status, 200);
+    const rotatedCodesData = await rotatedCodes.json();
+    assert.equal(rotatedCodesData.recoveryCodes.length, 8, "users must be able to rotate recovery codes");
+
+    const recovered = await request("/api/auth/recover", {
+      method: "POST",
+      headers: originHeader,
+      body: JSON.stringify({
+        phone,
+        recoveryCode: rotatedCodesData.recoveryCodes[0],
+        newPassword: "Recovered-Password-789"
+      })
+    });
+    assert.equal(recovered.status, 200);
+    const recoveredData = await recovered.json();
+    assert.equal(recoveredData.user.phone, phone);
+    assert.equal(recoveredData.recoveryCodes.length, 8, "successful recovery must issue a fresh code set");
+
+    const invalidatedSession = await request("/api/auth/me", {
+      headers: { Cookie: "gpm_session=" + secondCookie }
+    });
+    assert.equal(invalidatedSession.status, 401, "recovery must revoke previous sessions");
+
+    const recoveredLogin = await request("/api/auth/login", {
+      method: "POST",
+      headers: originHeader,
+      body: JSON.stringify({ phone, password: "Recovered-Password-789" })
+    });
+    assert.equal(recoveredLogin.status, 200, "the new password must work after recovery");
+    const recoveredCookie = recoveredLogin.headers.get("set-cookie")?.match(/gpm_session=([^;]+)/)?.[1];
+    assert.ok(recoveredCookie);
+
+    const reusedCode = await request("/api/auth/recover", {
+      method: "POST",
+      headers: originHeader,
+      body: JSON.stringify({
+        phone,
+        recoveryCode: rotatedCodesData.recoveryCodes[0],
+        newPassword: "Another-Password-123"
+      })
+    });
+    assert.equal(reusedCode.status, 400, "a recovery code must not be reusable");
 
     const legacyRow = { name: "Legacy row without ID", market: "Wildberries", price: 100 };
     await testPool.query("INSERT INTO user_products(user_id,data) VALUES($1,$2::jsonb)", [registrationData.user.id, JSON.stringify(legacyRow)]);
