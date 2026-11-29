@@ -521,7 +521,8 @@ function applyWBTariffs(){
  const deliveryLiter=parseWBNumber(scheme==='fbo'?warehouse.boxDeliveryLiter:warehouse.boxDeliveryMarketplaceLiter);
  const storageBase=parseWBNumber(warehouse.boxStorageBase),storageLiter=parseWBNumber(warehouse.boxStorageLiter);
  const storageDays=Math.max(0,Math.floor(parseWBNumber(el('wbStorageDays').value)));
- const logistics=deliveryBase+extraLiters*deliveryLiter;\n  const returnReserve=parseWBNumber(el('wbReturnReserve').value);
+ const logistics=deliveryBase+extraLiters*deliveryLiter;
+  const returnReserve=parseWBNumber(el('wbReturnReserve').value);
  const storage=(storageBase+extraLiters*storageLiter)*storageDays;
  if(!(commission>0)){setWBStatus('Для выбранной категории не найдено значение комиссии '+(scheme==='fbo'?'kgvpMarketplace':'kgvpSupplier')+'. Выбери другую категорию или проверь выгрузку.',true);return}
  el('commission').value=commission.toString();
