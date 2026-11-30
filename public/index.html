@@ -248,37 +248,8 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 </div>
 <div class="accountActions"><button id="logoutAccount" type="button" class="secondary" hidden>Выйти</button><button id="syncAccount" type="button" class="secondary" hidden>Синхронизировать данные</button></div>
 <p id="accountMeta" class="accountMeta">Не выполнен вход. Локальные данные остаются на этом устройстве.</p>
-<div id="ownerPanel" class="ownerPanel" hidden><h3 style="margin:0 0 6px">Панель владельца</h3><p class="accountMeta">Защищённая сводка проекта. Доступна только аккаунту владельца.</p><div class="ownerGrid"><div class="ownerMetric"><span>Аккаунты всего</span><strong id="ownerUsers">—</strong></div><div class="ownerMetric"><span>Новые аккаунты · 30 дней</span><strong id="ownerNewUsers">—</strong></div><div class="ownerMetric"><span>Платежи всего</span><strong id="ownerPayments">—</strong></div><div class="ownerMetric"><span>Оплачено</span><strong id="ownerPaid">—</strong></div><div class="ownerMetric"><span>Ожидают оплаты</span><strong id="ownerPending">—</strong></div><div class="ownerMetric"><span>Выручка по оплаченным платежам</span><strong id="ownerRevenue">—</strong></div><div class="ownerMetric"><span>Активные подписки</span><strong id="ownerSubscriptions">—</strong></div><div class="ownerMetric"><span>Подписки по тарифам</span><strong id="ownerPlans">—</strong></div><div class="ownerMetric"><span>Подключения маркетплейсов</span><strong id="ownerIntegrations">—</strong></div></div><div class="accountActions"><button id="refreshOwnerOverview" type="button" class="secondary">Обновить сводку</button></div><p id="ownerStatus" class="accountStatus" role="status" aria-live="polite"></p></div>
+<div id="ownerPanel" class="ownerPanel" hidden><h3 style="margin:0 0 6px">Панель владельца</h3><p class="accountMeta">Защищённая сводка проекта. Доступна только аккаунту владельца.</p><div class="ownerGrid"><div class="ownerMetric"><span>Аккаунты всего</span><strong id="ownerUsers">—</strong></div><div class="ownerMetric"><span>Новые аккаунты · 30 дней</span><strong id="ownerNewUsers">—</strong></div><div class="ownerMetric"><span>Платежи всего</span><strong id="ownerPayments">—</strong></div><div class="ownerMetric"><span>Оплачено</span><strong id="ownerPaid">—</strong></div><div class="ownerMetric"><span>Ожидают оплаты</span><strong id="ownerPending">—</strong></div><div class="ownerMetric"><span>Выручка по оплаченным платежам</span><strong id="ownerRevenue">—</strong></div><div class="ownerMetric"><span>Активные подписки</span><strong id="ownerSubscriptions">—</strong></div><div class="ownerMetric"><span>Подписки по тарифам</span><strong id="ownerPlans">—</strong></div></div><div class="accountActions"><button id="refreshOwnerOverview" type="button" class="secondary">Обновить сводку</button></div><p id="ownerStatus" class="accountStatus" role="status" aria-live="polite"></p></div>
 <div id="accountStatus" class="accountStatus" role="status" aria-live="polite"></div>
-</section>
-
-<section class="panel accountPanel" id="marketplacePanel" aria-labelledby="marketplaceTitle" hidden>
-<h2 id="marketplaceTitle">Подключение маркетплейсов · PRO / BUSINESS</h2>
-<p class="recordsIntro">Этот раздел больше не используется: сервис не запрашивает и не использует API-ключи маркетплейсов.</p>
-<div class="recordsGrid">
-<div class="panel" style="box-shadow:none">
-<h3>Wildberries</h3>
-<div class="field"><label for="wbApiToken">API-токен WB · категория «Тарифы»</label><input id="wbApiToken" type="password" autocomplete="off" placeholder="Вставь токен Wildberries"></div>
-<div class="accountActions"><button id="connectWb" type="button">Подключить WB</button><button id="refreshWb" class="secondary" type="button" hidden>Обновить тарифы</button><button id="disconnectWb" class="secondary" type="button" hidden>Отключить</button></div>
-<p id="wbConnectionStatus" class="accountStatus" role="status" aria-live="polite">Не подключён.</p>
-</div>
-<div class="panel" style="box-shadow:none">
-<h3>Ozon</h3>
-<div class="field"><label for="ozonClientId">Client-Id</label><input id="ozonClientId" type="text" autocomplete="off" placeholder="Client-Id из кабинета Ozon"></div>
-<div class="field"><label for="ozonApiKey">Seller API-ключ · Product read-only</label><input id="ozonApiKey" type="password" autocomplete="off" placeholder="Вставь API-ключ Ozon"></div>
-<div class="accountActions"><button id="connectOzon" type="button">Подключить Ozon</button><button id="refreshOzon" class="secondary" type="button" hidden>Обновить данные</button><button id="disconnectOzon" class="secondary" type="button" hidden>Отключить</button></div>
-<p id="ozonConnectionStatus" class="accountStatus" role="status" aria-live="polite">Не подключён.</p>
-<div class="accountActions"><button id="showOzonDemo" class="secondary" type="button">Показать демо-данные без API-ключа</button><button id="exitOzonDemo" class="secondary" type="button" hidden>Закрыть демо</button></div>
-<div class="field"><label for="ozonProductSearch">Найти товар по артикулу или ID</label><input id="ozonProductSearch" type="search" autocomplete="off" placeholder="Начни вводить артикул или ID"></div>
-<div class="field"><label for="ozonProductSelect">Товар из каталога Ozon</label><select id="ozonProductSelect" disabled><option value="">Сначала подключи Ozon</option></select></div>
-<div class="field"><label for="ozonScheme">Схема продажи</label><select id="ozonScheme"><option value="fbo">FBO</option><option value="fbs">FBS</option></select></div>
-<div class="accountActions"><button id="applyOzonCommission" type="button" disabled>Подставить комиссию в калькулятор</button></div>
-<p id="ozonApplyStatus" class="accountStatus" role="status" aria-live="polite">Комиссия будет подставлена только после выбора товара и схемы.</p>
-<p class="hint">Из Seller API v5 показываются отдельные составляющие: эквайринг, доставка до покупателя, транзитные диапазоны, первая миля FBS и возвраты. Калькулятор подставляет процент комиссии, сумму эквайринга и фиксированную доставку. Диапазоны транзита и первой мили не усредняются: это не гарантированные расходы на каждую продажу. Возвраты, хранение и приёмку учитывай отдельно по фактической статистике. Итог сверяй с начислениями в кабинете Ozon.</p>
-<p id="ozonTariffDetails" class="hint" style="white-space:pre-line;max-height:220px;overflow:auto"></p>
-</div>
-</div>
-<p id="marketplaceSummary" class="accountMeta">Сначала войди в аккаунт с активным тарифом PRO или BUSINESS.</p>
 </section>
 
 <section class="panel pricing" aria-labelledby="pricingTitle">
@@ -450,12 +421,6 @@ let wbCommissions=null, wbBoxRates=null;
 function setStorageScope(userId){
  const next=userId===null||userId===undefined?'guest':'user_'+String(userId);
  if(next===storageScope)return;
- // Invalidate pending requests and clear the previous account's marketplace UI
- // before loading the next profile, so stale snapshots are never shown in between.
- marketplaceLoadGeneration++;
- for(const [id,label] of [['connectWb','Подключить WB'],['connectOzon','Подключить Ozon'],['refreshWb','Обновить тарифы'],['refreshOzon','Обновить данные'],['disconnectWb','Отключить'],['disconnectOzon','Отключить']]){const button=el(id);if(button){button.disabled=false;button.textContent=label}}
- marketplaceState.wildberries=null;marketplaceState.ozon=null;ozonDemoActive=false;
- renderMarketplaceState();
  storageScope=next;
  const suffix=storageScope==='guest'?'':'_'+storageScope;
  PRODUCT_KEY=PRODUCT_KEY_BASE+suffix;HISTORY_KEY=HISTORY_KEY_BASE+suffix;DELETED_KEY=DELETED_KEY_BASE+suffix;
@@ -533,12 +498,6 @@ async function loadWBJson(inputId,kind){
   setWBStatus('Данные '+(kind==='commission'?'комиссий':'тарифов складов')+' загружены из файла «'+file.name+'». Проверь категорию, склад и схему продаж.',false);
  }catch(error){setWBStatus('Не удалось загрузить файл: '+error.message,true)}
  finally{input.value=''}
-}
-function hydrateWbApiSnapshot(snapshot){
- if(!snapshot||!Array.isArray(snapshot.categories)||!Array.isArray(snapshot.warehouses))return;
- wbCommissions={categories:snapshot.categories};wbBoxRates={warehouses:snapshot.warehouses};
- refreshWBCategories();refreshWBWarehouses();updateWBApplyState();
- setWBStatus('Тарифы получены напрямую через Wildberries API: '+snapshot.categories.length+' категорий и '+snapshot.warehouses.length+' складов. Выбери категорию и склад, затем подставь тарифы.',false);
 }
 function updateWBApplyState(){
  el('applyWbTariffs').disabled=!(getWBReport(wbCommissions).length&&getWBWarehouses(wbBoxRates).length&&!el('wbCategory').disabled&&!el('wbWarehouse').disabled);
@@ -698,7 +657,7 @@ function updateAuthUI(){
  stateBadge.className='authStateBadge '+(signedIn?'is-in':'is-out');
  stateBadge.textContent=signedIn?'Вы вошли в аккаунт'+(accountUser.phone?' · '+accountUser.phone:'')+' · тариф '+currentPlan.toUpperCase()+(accountUser.isOwner?' · РЕЖИМ ВЛАДЕЛЬЦА':''):'Вы не вошли в аккаунт. Введите телефон и пароль, затем нажмите «Войти».';
  el('ownerPanel').hidden=!Boolean(accountUser?.isOwner);
- renderMarketplaceState();
+
  el('logoutAccount').hidden=!signedIn;
  el('syncAccount').hidden=!signedIn;
  el('authControls').hidden=signedIn;
@@ -748,7 +707,6 @@ async function refreshOwnerOverview(){
   el('ownerRevenue').textContent=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:2}).format(Number(data.payments?.revenue||0));
   el('ownerSubscriptions').textContent=String(data.activeSubscriptions??'—');
   el('ownerPlans').textContent=Object.entries(data.subscriptionsByPlan||{}).map(([plan,count])=>plan.toUpperCase()+': '+count).join(' · ')||'Нет активных';
-  el('ownerIntegrations').textContent=String(data.marketplaceIntegrations??'—');
   status.textContent='Сводка обновлена.';
  }catch(error){status.textContent='Не удалось загрузить сводку: '+error.message;status.className='accountStatus warn'}
 }
@@ -767,7 +725,7 @@ async function refreshSubscription(){
  }
  setStorageScope(accountUser?.id??null);
  recordsPanel.style.display='';renderRecords();
- updateAuthUI();updatePlanUI();loadMarketplaceConnections();
+ updateAuthUI();updatePlanUI();
  await refreshOwnerOverview();
 }
 function applyAuthResult(data, message){
@@ -779,7 +737,7 @@ function applyAuthResult(data, message){
   el('recoveryCodesPanel').hidden=false;
  }
  setStorageScope(accountUser?.id??null);
- updateAuthUI();updatePlanUI();renderRecords();loadMarketplaceConnections();
+ updateAuthUI();updatePlanUI();renderRecords();
  setAccountStatus(message);
 }
 async function runAuthAction(buttonId, action){
@@ -873,7 +831,7 @@ el('copyRecoveryCodes').addEventListener('click',async()=>{
 });
 el('logoutAccount').addEventListener('click',async()=>{
  el('logoutAccount').disabled=true;
- try{await apiRequest('/api/auth/logout',{method:'POST',body:'{}'});authToken='';localStorage.removeItem('gpm_auth_token');accountUser=null;currentPlan='free';accountLimits=PLAN_LIMITS.free;accountExpiry=null;setStorageScope(null);renderRecords();loadMarketplaceConnections();updateAuthUI();updatePlanUI();setAccountStatus('Вы вышли из аккаунта. Локальные данные этого профиля сохранены отдельно.');paymentStatus.textContent='Для оформления подписки войди в аккаунт.'}
+ try{await apiRequest('/api/auth/logout',{method:'POST',body:'{}'});authToken='';localStorage.removeItem('gpm_auth_token');accountUser=null;currentPlan='free';accountLimits=PLAN_LIMITS.free;accountExpiry=null;setStorageScope(null);renderRecords();updateAuthUI();updatePlanUI();setAccountStatus('Вы вышли из аккаунта. Локальные данные этого профиля сохранены отдельно.');paymentStatus.textContent='Для оформления подписки войди в аккаунт.'}
  catch(error){setAccountStatus(error.message,true)}
  finally{el('logoutAccount').disabled=false}
 });
@@ -932,80 +890,6 @@ async function syncAccount(){
 }
 el('syncAccount').addEventListener('click',syncAccount);
 
-const marketplaceState={wildberries:null,ozon:null};
-let marketplaceLoadGeneration=0;
-function captureMarketplaceContext(){return {generation:marketplaceLoadGeneration,userId:accountUser?.id??null,scope:storageScope}}
-function isMarketplaceContextCurrent(context){return context.generation===marketplaceLoadGeneration&&String(accountUser?.id??'')===String(context.userId??'')&&storageScope===context.scope}
-let ozonDemoActive=false;
-const ozonDemoSnapshot={
- fetchedAt:'DEMO',
- products:3,
- items:[
-  {productId:'900000001',offerId:'DEMO-MUG-01',price:1490,acquiring:18.4,commissions:{salesPercentFbo:15,salesPercentFbs:18,fboDeliveryToCustomer:85,fboDirectFlowMin:31,fboDirectFlowMax:46.5,fboReturn:40,fbsFirstMileMin:35,fbsFirstMileMax:55,fbsDirectFlowMin:41,fbsDirectFlowMax:61.5,fbsDeliveryToCustomer:60,fbsReturn:40}},
-  {productId:'900000002',offerId:'DEMO-LAMP-02',price:3290,acquiring:25.2,commissions:{salesPercentFbo:12.5,salesPercentFbs:16,fboDeliveryToCustomer:110,fboDirectFlowMin:42,fboDirectFlowMax:58,fboReturn:55,fbsFirstMileMin:45,fbsFirstMileMax:70,fbsDirectFlowMin:52,fbsDirectFlowMax:72,fbsDeliveryToCustomer:80,fbsReturn:55}},
-  {productId:'900000003',offerId:'DEMO-CASE-03',price:790,acquiring:9.8,commissions:{salesPercentFbo:17,salesPercentFbs:20,fboDeliveryToCustomer:65,fboDirectFlowMin:24,fboDirectFlowMax:34,fboReturn:30,fbsFirstMileMin:25,fbsFirstMileMax:40,fbsDirectFlowMin:31,fbsDirectFlowMax:44,fbsDeliveryToCustomer:50,fbsReturn:30}}
- ]
-};
-function getOzonItems(){return (ozonDemoActive?ozonDemoSnapshot:marketplaceState.ozon?.snapshot)?.items||[]}
-function marketplaceLabel(provider){return provider==='wildberries'?'Wildberries':'Ozon'}
-function marketplaceSnapshotLabel(provider,snapshot){
- if(!snapshot)return 'Подключён. Данные ещё не обновлялись.';
- if(provider==='wildberries')return 'Подключён · категорий: '+(snapshot.categories?.length||0)+', складов: '+(snapshot.warehouses?.length||0)+'. Обновлено: '+new Date(snapshot.fetchedAt).toLocaleString('ru-RU');
- return 'Подключён · товаров в каталоге: '+(snapshot.products||0)+', строк с комиссиями: '+(snapshot.items?.length||0)+'. Обновлено: '+new Date(snapshot.fetchedAt).toLocaleString('ru-RU');
-}
-function refreshOzonProductOptions(){
- const items=getOzonItems();
- const query=el('ozonProductSearch').value.trim().toLocaleLowerCase('ru-RU');
- const matches=items.filter(item=>{
-  const text=[item.offerId,item.productId].filter(Boolean).join(' ').toLocaleLowerCase('ru-RU');
-  return !query||text.includes(query);
- }).slice(0,100);
- const select=el('ozonProductSelect');
- select.replaceChildren();
- if(!matches.length){
-  select.add(new Option(items.length?'Совпадений не найдено':'Каталог Ozon ещё не загружен',''));
-  select.disabled=true;
- }else{
-  matches.forEach(item=>select.add(new Option((item.offerId||'Без артикула')+' · ID '+item.productId,String(item.productId))));
-  select.disabled=false;
- }
- el('applyOzonCommission').disabled=ozonDemoActive||!matches.some(item=>item.commissions);
- if(ozonDemoActive)el('ozonApplyStatus').textContent='Демо-режим: данные синтетические, применение к калькулятору отключено.';
- if(items.length>100&&matches.length===100)el('ozonApplyStatus').textContent='Показаны первые 100 совпадений. Уточни поиск, чтобы найти нужный товар.';
-}
-function applyOzonCommission(){
- if(ozonDemoActive){el('ozonApplyStatus').textContent='Это демонстрационные данные. Калькулятор не изменён. Для расчёта используй ручной ввод тарифа Ozon по своей выгрузке или фактическим начислениям.';return}
- const productId=el('ozonProductSelect').value;
- const item=getOzonItems().find(row=>String(row.productId)===productId);
- if(!item){el('ozonApplyStatus').textContent='Выбери товар из загруженного каталога.';return}
- const scheme=el('ozonScheme').value;
- const raw=scheme==='fbo'?item.commissions?.salesPercentFbo:item.commissions?.salesPercentFbs;
- const rate=raw===null||raw===undefined?NaN:Number(raw);
- if(!Number.isFinite(rate)||rate<0||rate>100){
-  el('ozonApplyStatus').textContent='Для выбранного товара нет корректной комиссии '+scheme.toUpperCase()+'. Значение не подставлено.';
-  return;
- }
- const acquiring=item.acquiring===null||item.acquiring===undefined?null:Number(item.acquiring);
- const c=item.commissions||{};
- // Apply only fixed, explicit delivery charges. Min/max transit and first-mile
- // values are ranges, not a guaranteed per-sale charge; never average them silently.
- const delivery=scheme==='fbo'
-  ? Number(c.fboDeliveryToCustomer||0)
-  : Number(c.fbsDeliveryToCustomer||0);
- const transitMin=scheme==='fbo'?c.fboDirectFlowMin:c.fbsDirectFlowMin;
- const transitMax=scheme==='fbo'?c.fboDirectFlowMax:c.fbsDirectFlowMax;
- const firstMileMin=scheme==='fbs'?c.fbsFirstMileMin:null;
- const firstMileMax=scheme==='fbs'?c.fbsFirstMileMax:null;
- el('market').value='Ozon';
- el('commission').value=String(rate);
- if(acquiring!==null&&Number.isFinite(acquiring)&&acquiring>=0)el('marketplaceAcquiring').value=String(acquiring);
- el('marketplaceDelivery').value=String(Math.max(0,delivery));
- calc();
- const ranges=[];
- if(transitMin!==null&&transitMin!==undefined||transitMax!==null&&transitMax!==undefined)ranges.push('транзит '+money(Number(transitMin)||0)+'–'+money(Number(transitMax)||0));
- if(firstMileMin!==null||firstMileMax!==null)ranges.push('первая миля '+money(Number(firstMileMin)||0)+'–'+money(Number(firstMileMax)||0));
- el('ozonApplyStatus').textContent='Подставлены комиссия '+rate+'%, фиксированная доставка '+money(delivery)+(acquiring!==null?', эквайринг '+money(acquiring):', эквайринг не получен')+' для '+(item.offerId||('товара '+item.productId))+' ('+scheme.toUpperCase()+'). '+(ranges.length?'Диапазоны, не включённые автоматически: '+ranges.join('; ')+'. ':'')+'Возвраты, хранение и прочие удержания требуют отдельного ввода по фактическим данным.';
-}
 function applyOzonManualTariffs(){
  const commissionRaw=el('ozonManualCommission').value.trim();
  const commission=commissionRaw===''?NaN:Number(commissionRaw);
@@ -1034,108 +918,8 @@ function applyOzonManualTariffs(){
  el('ozonManualStatus').textContent='В калькулятор подставлена комиссия '+commission+'% ('+scheme+'). Источник: '+source+'. Актуальность: '+date+'. Остальные пустые поля расходов оставлены без изменений. Проверь итог с фактическими начислениями Ozon.';
  el('ozonManualStatus').className='tariffStatus';
 }
-function renderOzonSnapshot(snapshot){
- const node=el('ozonTariffDetails');
- if(!snapshot?.items?.length){node.textContent=snapshot?.note||'';refreshOzonProductOptions();return}
- node.textContent='Примеры полученных данных (первые 8 товаров):\\n'+snapshot.items.slice(0,8).map(item=>{
-  const c=item.commissions||{};
-  return (item.offerId||item.productId)+' · комиссия FBO/FBS '+(c.salesPercentFbo??'—')+'/'+(c.salesPercentFbs??'—')+'% · эквайринг '+(item.acquiring??'—')+' ₽ · FBO доставка/транзит мин–макс/возврат '+(c.fboDeliveryToCustomer??'—')+'/'+(c.fboDirectFlowMin??'—')+'–'+(c.fboDirectFlowMax??'—')+'/'+(c.fboReturn??'—')+' ₽ · FBS первая миля мин–макс/транзит мин–макс/доставка/возврат '+(c.fbsFirstMileMin??'—')+'–'+(c.fbsFirstMileMax??'—')+'/'+(c.fbsDirectFlowMin??'—')+'–'+(c.fbsDirectFlowMax??'—')+'/'+(c.fbsDeliveryToCustomer??'—')+'/'+(c.fbsReturn??'—')+' ₽';
- }).join('\\n');
- refreshOzonProductOptions();
-}
-function renderMarketplaceState(){
- const allowed=false;
- el('marketplacePanel').hidden=!allowed;
- for(const provider of ['wildberries','ozon']){
-  const prefix=provider==='wildberries'?'Wb':'Ozon';
-  const state=marketplaceState[provider];
-  if(provider==='ozon')renderOzonSnapshot(ozonDemoActive?ozonDemoSnapshot:state?.snapshot);
-  el('refresh'+prefix).hidden=!state?.connected;
-  el('disconnect'+prefix).hidden=!state?.connected;
-  const statusNode=el(provider==='wildberries'?'wbConnectionStatus':'ozonConnectionStatus');
-  statusNode.textContent=provider==='ozon'&&ozonDemoActive
-   ?'ДЕМО-РЕЖИМ: показаны синтетические данные. Ozon API не подключён, ключи не вводились и не сохранялись.'
-   :state?.connected?marketplaceSnapshotLabel(provider,state.snapshot):state?.lastError||'Не подключён.';
-  if(provider==='ozon'){
-   el('showOzonDemo').hidden=Boolean(state?.connected)||ozonDemoActive;
-   el('exitOzonDemo').hidden=!ozonDemoActive;
-  }
- }
- el('marketplaceSummary').textContent=allowed
-  ?'Ключи не отображаются после сохранения. Для смены ключа введи новый и нажми «Подключить».'
-  :'Подключение доступно после входа на тарифе PRO или BUSINESS.';
-}
-async function loadMarketplaceConnections(){
- marketplaceState.wildberries=null;marketplaceState.ozon=null;ozonDemoActive=false;renderMarketplaceState();return;
- const generation=++marketplaceLoadGeneration;
- const requestedUserId=accountUser?.id??null;
- if(!accountUser||!hasPlan('pro')){marketplaceState.wildberries=null;marketplaceState.ozon=null;ozonDemoActive=false;renderMarketplaceState();return}
- try{
-  const data=await apiRequest('/api/marketplaces');
-  if(generation!==marketplaceLoadGeneration||accountUser?.id!==requestedUserId)return;
-  marketplaceState.wildberries=data.connections?.wildberries||null;
-  marketplaceState.ozon=data.connections?.ozon||null;
-  if(marketplaceState.wildberries?.snapshot)hydrateWbApiSnapshot(marketplaceState.wildberries.snapshot);
-  renderMarketplaceState();
- }catch(error){
-  if(generation!==marketplaceLoadGeneration||accountUser?.id!==requestedUserId)return;
-  marketplaceState.wildberries=null;marketplaceState.ozon=null;ozonDemoActive=false;
-  el('marketplaceSummary').textContent=error.message;
-  renderMarketplaceState();
- }
-}
-async function connectMarketplace(provider){
- const context=captureMarketplaceContext();
- const isWb=provider==='wildberries';
- const button=el(isWb?'connectWb':'connectOzon');
- const body=isWb?{token:el('wbApiToken').value.trim()}:{clientId:el('ozonClientId').value.trim(),apiKey:el('ozonApiKey').value.trim()};
- if(isWb?!body.token:(!body.clientId||!body.apiKey)){el(isWb?'wbConnectionStatus':'ozonConnectionStatus').textContent='Заполни все поля ключей.';return}
- button.disabled=true;button.textContent='Проверяем ключ…';
- try{
-  const data=await apiRequest('/api/marketplaces/'+provider+'/credentials',{method:'PUT',body:JSON.stringify(body)});
-  if(!isMarketplaceContextCurrent(context))return;
-  marketplaceState[provider]={connected:true,snapshot:data.snapshot};
-  if(isWb){el('wbApiToken').value='';hydrateWbApiSnapshot(data.snapshot)}else{ozonDemoActive=false;el('ozonClientId').value='';el('ozonApiKey').value=''}
-  renderMarketplaceState();
- }catch(error){if(isMarketplaceContextCurrent(context))el(isWb?'wbConnectionStatus':'ozonConnectionStatus').textContent=error.message}
- finally{if(isMarketplaceContextCurrent(context)){button.disabled=false;button.textContent=isWb?'Подключить WB':'Подключить Ozon'}}
-}
-async function refreshMarketplace(provider){
- const context=captureMarketplaceContext();
- const isWb=provider==='wildberries',button=el(isWb?'refreshWb':'refreshOzon');
- button.disabled=true;button.textContent='Обновляем…';
- try{
-  const data=await apiRequest('/api/marketplaces/'+provider+'/refresh',{method:'POST',body:'{}'});
-  if(!isMarketplaceContextCurrent(context))return;
-  marketplaceState[provider]={connected:true,snapshot:data.snapshot};if(isWb)hydrateWbApiSnapshot(data.snapshot);else ozonDemoActive=false;renderMarketplaceState();
- }catch(error){if(isMarketplaceContextCurrent(context))el(isWb?'wbConnectionStatus':'ozonConnectionStatus').textContent=error.message}
- finally{if(isMarketplaceContextCurrent(context)){button.disabled=false;button.textContent=isWb?'Обновить тарифы':'Обновить данные'}}
-}
-async function disconnectMarketplace(provider){
- const context=captureMarketplaceContext();
- const isWb=provider==='wildberries',button=el(isWb?'disconnectWb':'disconnectOzon');
- button.disabled=true;
- try{
-  await apiRequest('/api/marketplaces/'+provider,{method:'DELETE',body:'{}'});
-  if(!isMarketplaceContextCurrent(context))return;
-  marketplaceState[provider]=null;if(!isWb)ozonDemoActive=false;renderMarketplaceState();
-  el(isWb?'wbConnectionStatus':'ozonConnectionStatus').textContent='Подключение отключено. Ключ удалён с сервера.';
- }catch(error){if(isMarketplaceContextCurrent(context))el(isWb?'wbConnectionStatus':'ozonConnectionStatus').textContent=error.message}
- finally{if(isMarketplaceContextCurrent(context))button.disabled=false}
-}
-el('connectWb').addEventListener('click',()=>connectMarketplace('wildberries'));
-el('connectOzon').addEventListener('click',()=>connectMarketplace('ozon'));
-el('ozonProductSearch').addEventListener('input',refreshOzonProductOptions);
-el('applyOzonCommission').addEventListener('click',applyOzonCommission);
 el('applyOzonManualTariffs').addEventListener('click',applyOzonManualTariffs);
-el('showOzonDemo').addEventListener('click',()=>{ozonDemoActive=true;el('ozonProductSearch').value='';renderMarketplaceState()});
-el('exitOzonDemo').addEventListener('click',()=>{ozonDemoActive=false;el('ozonProductSearch').value='';renderMarketplaceState()});
-el('refreshWb').addEventListener('click',()=>refreshMarketplace('wildberries'));
-el('refreshOzon').addEventListener('click',()=>refreshMarketplace('ozon'));
-el('disconnectWb').addEventListener('click',()=>disconnectMarketplace('wildberries'));
-el('disconnectOzon').addEventListener('click',()=>disconnectMarketplace('ozon'));
 
-async function startPayment(planCode,button){
  const original=button.textContent;button.disabled=true;button.textContent='Создаём платёж…';
  try{
   if(!accountUser)throw new Error('Сначала войди в аккаунт.');
