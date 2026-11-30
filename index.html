@@ -732,14 +732,14 @@ async function checkPaymentConfig(){
   const health=await apiRequest('/health');
   const pro=health.planSummary?.pro,business=health.planSummary?.business;
   const pricesMatch=Number(pro?.amount)===499&&Number(business?.amount)===900&&Number(pro?.days)===30&&Number(business?.days)===30;
-  paymentsReady=health.paymentsConfigured===true&&health.testMode!==true&&pricesMatch;
+  paymentsReady=health.paymentsConfigured===true&&pricesMatch;
   paymentConfigMessage=health.paymentsConfigured!==true
-   ?'Реальная оплата временно отключена: Robokassa ещё не полностью настроена на сервере.'
-   :health.testMode===true
-    ?'Robokassa работает в тестовом режиме. Реальные платежи пока отключены.'
-    :!pricesMatch
-     ?'Оплата отключена: серверные цены или сроки тарифов не совпадают с опубликованными условиями.'
-     :'';
+   ?'Оплата временно отключена: Robokassa ещё не полностью настроена на сервере.'
+   :!pricesMatch
+    ?'Оплата отключена: серверные цены или сроки тарифов не совпадают с опубликованными условиями.'
+    :health.testMode===true
+     ?'ТЕСТОВЫЙ РЕЖИМ: можно проверить переход в Robokassa и активацию тарифа, реальные деньги не списываются.'
+     :'Оплата через Robokassa доступна.';
  }catch(error){
   paymentsReady=false;paymentConfigMessage='Не удалось проверить настройки Robokassa. Оплата временно отключена.';
  }
