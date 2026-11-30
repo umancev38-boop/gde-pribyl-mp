@@ -30,6 +30,10 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run check
+      - name: Verify published files match source
+        run: |
+          cmp -s index.html public/index.html
+          cmp -s legal.html public/legal.html
       - run: npm test
       - name: Check inline browser JavaScript
         run: |
