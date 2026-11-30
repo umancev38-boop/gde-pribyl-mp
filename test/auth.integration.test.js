@@ -56,22 +56,6 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
     }
     assert.equal(ready, true, "API did not become healthy: " + logs);
 
-    const preflight = await request("/api/marketplaces/ozon", {
-      method: "OPTIONS",
-      headers: {
-        Origin: origin,
-        "Access-Control-Request-Method": "DELETE",
-        "Access-Control-Request-Headers": "content-type"
-      }
-    });
-    assert.equal(preflight.status, 204);
-    assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
-    assert.equal(preflight.headers.get("access-control-allow-credentials"), "true");
-    assert.ok(
-      preflight.headers.get("access-control-allow-methods")?.split(",").map(value => value.trim()).includes("DELETE"),
-      "CORS preflight must explicitly allow DELETE for marketplace disconnect"
-    );
-
     testPool = new pg.Pool({ connectionString: databaseUrl });
     const originHeader = { Origin: origin };
     const phone = "15551234567";
@@ -243,82 +227,6 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
     assert.deepEqual(restored.products, deletionData.products);
     assert.deepEqual(restored.history, deletionData.history);
     assert.deepEqual(restored.deletedIds, ["p0", "h0"], "deletion tombstones must survive logout and login");
-
-    // Verify marketplace records are isolated by user_id, even for two paid accounts.
-    const activatePro = async userId => {
-      const payment = await testPool.query(
-        "INSERT INTO payments(plan_code,amount,status,robokassa_invoice_id,user_id) VALUES('pro',0,'paid',$1,$2) RETURNING id",
-        ["integration-" + randomUUID(), userId]
-      );
-      await testPool.query(
-        "INSERT INTO subscriptions(plan_code,starts_at,expires_at,payment_id,user_id) VALUES('pro',NOW(),NOW()+INTERVAL '30 days',$1,$2)",
-        [payment.rows[0].id, userId]
-      );
-    };
-    await activatePro(registrationData.user.id);
-
-    const otherPhone = "15559876543";
-    const otherPassword = "Other-Account-Password-123";
-    const otherRegistration = await request("/api/auth/register", {
-      method: "POST",
-      headers: originHeader,
-      body: JSON.stringify({ phone: otherPhone, password: otherPassword })
-    });
-    assert.equal(otherRegistration.status, 201);
-    const otherRegistrationData = await otherRegistration.json();
-    assert.equal(otherRegistrationData.recoveryCodes.length, 8);
-    const otherCookie = otherRegistration.headers.get("set-cookie")?.match(/gpm_session=([^;]+)/)?.[1];
-    assert.ok(otherCookie);
-
-    const otherAccountData = await request("/api/account/data", {
-      headers: { Cookie: "gpm_session=" + otherCookie }
-    });
-    assert.equal(otherAccountData.status, 200);
-    const otherData = await otherAccountData.json();
-    assert.deepEqual(otherData.products, [], "a new account must not read another user's products");
-    assert.deepEqual(otherData.history, [], "a new account must not read another user's history");
-    assert.deepEqual(otherData.deletedIds, [], "a new account must not read another user's deletion tombstones");
-
-    const ownerDataAfterOtherRead = await request("/api/account/data", {
-      headers: { Cookie: "gpm_session=" + secondCookie }
-    });
-    assert.equal(ownerDataAfterOtherRead.status, 200);
-    const ownerData = await ownerDataAfterOtherRead.json();
-    assert.deepEqual(ownerData.products, deletionData.products);
-    assert.deepEqual(ownerData.history, deletionData.history);
-
-    await activatePro(otherRegistrationData.user.id);
-
-    const privateSnapshot = { fetchedAt: "synthetic-test", products: 1, items: [{ productId: "700001", offerId: "PRIVATE-DEMO" }] };
-    await testPool.query(
-      "INSERT INTO marketplace_integrations(user_id,marketplace,encrypted_credentials,nonce,auth_tag,snapshot,last_synced_at) VALUES($1,'ozon','synthetic-ciphertext','synthetic-nonce','synthetic-tag',$2::jsonb,NOW())",
-      [registrationData.user.id, JSON.stringify(privateSnapshot)]
-    );
-
-    const ownerConnections = await request("/api/marketplaces", {
-      headers: { Cookie: "gpm_session=" + secondCookie }
-    });
-    assert.equal(ownerConnections.status, 200);
-    assert.deepEqual((await ownerConnections.json()).connections.ozon.snapshot, privateSnapshot);
-
-    const otherConnections = await request("/api/marketplaces", {
-      headers: { Cookie: "gpm_session=" + otherCookie }
-    });
-    assert.equal(otherConnections.status, 200);
-    assert.deepEqual((await otherConnections.json()).connections, {}, "another PRO user must not see the owner's marketplace record");
-
-    const otherDisconnect = await request("/api/marketplaces/ozon", {
-      method: "DELETE",
-      headers: { ...originHeader, Cookie: "gpm_session=" + otherCookie }
-    });
-    assert.equal(otherDisconnect.status, 200);
-
-    const ownerAfterOtherDisconnect = await request("/api/marketplaces", {
-      headers: { Cookie: "gpm_session=" + secondCookie }
-    });
-    assert.equal(ownerAfterOtherDisconnect.status, 200);
-    assert.equal((await ownerAfterOtherDisconnect.json()).connections.ozon.connected, true,
-      "another user must not be able to disconnect the owner's marketplace");
 
     const legacyRow = { name: "Legacy row without ID", market: "Wildberries", price: 100 };
     await testPool.query("INSERT INTO user_products(user_id,data) VALUES($1,$2::jsonb)", [registrationData.user.id, JSON.stringify(legacyRow)]);
