@@ -611,16 +611,17 @@ app.get("/api/internal/backup/export/:token", async (req,res)=>{
   }
 });
 
-// Read-only owner dashboard summary. No customer PII, credentials, or payment secrets.
+// Read-only owner dashboard summary. OWNER_OVERVIEW_SINCE resets displayed launch statistics without deleting customer or payment records.
 app.get("/api/admin/overview",rateLimit({ max: 10, windowMs: 60000 }),requireUser,async(req,res)=>{
   const isOwner = Boolean(OWNER_PHONE && normalizePhone(req.user.phone) === OWNER_PHONE);
   if (!isOwner) return res.status(403).json({error:"Недостаточно прав."});
   try {
+    const overviewSince = process.env.OWNER_OVERVIEW_SINCE || "1970-01-01T00:00:00.000Z";
     const [users,payments,subscriptions,planCounts] = await Promise.all([
-      pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE created_at>=NOW()-INTERVAL '30 days')::int AS new_last_30_days FROM users"),
-      pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status='paid')::int AS paid, COUNT(*) FILTER (WHERE status='pending')::int AS pending, COALESCE(SUM(amount) FILTER (WHERE status='paid'),0)::numeric(14,2)::text AS revenue FROM payments"),
-      pool.query("SELECT COUNT(*)::int AS active FROM subscriptions WHERE expires_at>NOW()"),
-      pool.query("SELECT plan_code,COUNT(*)::int AS active FROM subscriptions WHERE expires_at>NOW() GROUP BY plan_code ORDER BY plan_code")
+      pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE created_at>=NOW()-INTERVAL '30 days')::int AS new_last_30_days FROM users WHERE created_at >= $1::timestamptz",[overviewSince]),
+      pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status='paid')::int AS paid, COUNT(*) FILTER (WHERE status='pending')::int AS pending, COALESCE(SUM(amount) FILTER (WHERE status='paid'),0)::numeric(14,2)::text AS revenue FROM payments WHERE created_at >= $1::timestamptz",[overviewSince]),
+      pool.query("SELECT COUNT(*)::int AS active FROM subscriptions s JOIN payments p ON p.id=s.payment_id WHERE s.expires_at>NOW() AND p.created_at >= $1::timestamptz",[overviewSince]),
+      pool.query("SELECT s.plan_code,COUNT(*)::int AS active FROM subscriptions s JOIN payments p ON p.id=s.payment_id WHERE s.expires_at>NOW() AND p.created_at >= $1::timestamptz GROUP BY s.plan_code ORDER BY s.plan_code",[overviewSince])
     ]);
     res.setHeader("Cache-Control","no-store, private");
     return res.json({
