@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { createHmac } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { Pool } from "pg";
 
@@ -19,19 +20,22 @@ test("logical backup restores schema, rows, and identity sequence into an isolat
   try {
     await admin.query("DROP DATABASE IF EXISTS " + dbName + " WITH (FORCE)");
     await admin.query("CREATE DATABASE " + dbName);
-    const records = [
+    const secret = "test-backup-signing-secret-".padEnd(64, "x");
+    const unsignedRecords = [
       { type: "manifest", format: "gde-pribyl-mp-logical-backup", version: 1, exportedAt: "2026-11-30T00:00:00.000Z", database: { database_name: "fixture" }, tableCount: 1, sequenceCount: 1 },
       { type: "table", name: "backup_fixture", columns: [
         { name: "id", data_type: "bigint", not_null: true, column_default: null, identity_generation: "a", generated: "" },
         { name: "label", data_type: "text", not_null: true, column_default: null, identity_generation: "", generated: "" }
       ], constraints: [{ name: "backup_fixture_pkey", type: "p", definition: "PRIMARY KEY (id)" }], indexes: [],
       rowCount: 2, rows: [{ id: "1", label: "first" }, { id: "2", label: "second" }] },
-      { type: "sequences", items: [{ schemaname: "public", sequencename: "backup_fixture_id_seq", data_type: "bigint", start_value: "1", min_value: "1", max_value: "9223372036854775807", increment_by: "1", cycle: false, cache_size: "1", last_value: "2" }] },
-      { type: "complete", exportedAt: "2026-11-30T00:00:00.000Z", tableCount: 1 }
+      { type: "sequences", items: [{ schemaname: "public", sequencename: "backup_fixture_id_seq", data_type: "bigint", start_value: "1", min_value: "1", max_value: "9223372036854775807", increment_by: "1", cycle: false, cache_size: "1", last_value: "2" }] }
     ];
+    const signedContent = unsignedRecords.map((record) => JSON.stringify(record)).join("\n") + "\n";
+    const signature = createHmac("sha256", secret).update(signedContent).digest("hex");
+    const records = [...unsignedRecords, { type: "complete", exportedAt: "2026-11-30T00:00:00.000Z", tableCount: 1, hmac: signature }];
     writeFileSync(archive, gzipSync(records.map((record) => JSON.stringify(record)).join("\n") + "\n"));
     execFileSync(process.execPath, ["scripts/restore-logical-backup.mjs", archive], {
-      env: { ...process.env, RESTORE_DATABASE_URL: restoreUrl.toString(), ALLOW_DESTRUCTIVE_RESTORE: "true" },
+      env: { ...process.env, RESTORE_DATABASE_URL: restoreUrl.toString(), ALLOW_DESTRUCTIVE_RESTORE: "true", BACKUP_EXPORT_TOKEN: secret },
       stdio: "pipe"
     });
     const restored = new Pool({ connectionString: restoreUrl.toString(), max: 1 });
