@@ -63,8 +63,8 @@ test("production calculator matches the published default example", () => {
 test("non-buyout costs are distributed across successful sales by the buyout rate", () => {
   const { result } = runCalc({ buyoutRate: "80", returnCostPerNonBuyout: "100" });
   assert.equal(result.valid, true);
-  assert.equal(result.expectedReturns, 25);
-  assert.equal(result.returns, 25);
+  assert.ok(Math.abs(result.expectedReturns - 25) < 1e-9);
+  assert.ok(Math.abs(result.returns - 25) < 1e-9);
   assert.ok(Math.abs(result.profit - 552.1) < 1e-9);
 });
 
