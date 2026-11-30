@@ -988,6 +988,7 @@ async function startServer() {
         authMode: "phone-password-recovery-codes",
         merchantConfigured: Boolean(MERCHANT_LOGIN),
         passwordsConfigured: Boolean(PASSWORD_1 && PASSWORD_2),
+        backupExportConfigured: String(process.env.BACKUP_EXPORT_TOKEN || "").length >= 48,
         plansConfigured: Object.keys(plans).length > 0,
         planCodes: Object.keys(plans),
         testMode: TEST_MODE,
