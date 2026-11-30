@@ -150,6 +150,31 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
     assert.deepEqual(savedData.history, history);
     assert.equal(savedData.version, 1);
 
+    for (const invalidPayload of [
+      { products: [{ id: "duplicate" }, { id: "duplicate" }], history: [], expectedVersion: 1 },
+      { products: [{ name: "Missing ID" }], history: [], expectedVersion: 1 },
+      { products: [{ id: "cross-collection" }], history: [{ id: "cross-collection" }], expectedVersion: 1 },
+      { products: [{ id: "  padded-id" }], history: [], expectedVersion: 1 },
+      { products: [{ id: "x".repeat(129) }], history: [], expectedVersion: 1 }
+    ]) {
+      const rejected = await request("/api/account/data", {
+        method: "PUT",
+        headers: { ...originHeader, Cookie: "gpm_session=" + firstCookie },
+        body: JSON.stringify(invalidPayload)
+      });
+      assert.equal(rejected.status, 400, "malformed or duplicate record IDs must be rejected");
+    }
+    const afterInvalidRecords = await request("/api/account/data", {
+      headers: { Cookie: "gpm_session=" + firstCookie }
+    });
+    const unchangedAfterInvalidRecords = await afterInvalidRecords.json();
+    assert.deepEqual(unchangedAfterInvalidRecords.products, products,
+      "invalid record IDs must not replace the previously saved products");
+    assert.deepEqual(unchangedAfterInvalidRecords.history, history,
+      "invalid record IDs must not replace the previously saved history");
+    assert.equal(unchangedAfterInvalidRecords.version, 1,
+      "rejected records must not advance the cloud version");
+
     const staleWrite = await request("/api/account/data", {
       method: "PUT",
       headers: { ...originHeader, Cookie: "gpm_session=" + firstCookie },
