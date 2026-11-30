@@ -68,14 +68,14 @@ test("cloud sync cannot write a stale account response into the newly selected a
 });
 
 test("restored account sessions automatically sync cloud data on startup", () => {
-  assert.match(html, /async function refreshSubscription\\(\\{syncData=false\\}=\\{\\}\\)/);
-  assert.match(html, /if\\(syncData&&accountUser\\)await syncAccount\\(\\)/);
-  assert.match(html, /refreshSubscription\\(\\{syncData:true\\}\\)/);
+  assert.ok(html.includes("async function refreshSubscription({syncData=false}={})"));
+  assert.ok(html.includes("if(syncData&&accountUser)await syncAccount();"));
+  assert.ok(html.includes("refreshSubscription({syncData:true});"));
 });
 
 test("successful login, registration and recovery sync account data after authentication", () => {
   const auth = html.slice(html.indexOf("async function runAuthAction"), html.indexOf("function normalizePhoneInput"));
-  assert.match(auth, /await refreshSubscription\\(\\);\\s*await syncAccount\\(\\);/);
+  assert.ok(auth.includes("await refreshSubscription();\\n  await syncAccount();"));
 });
 
 test("cloud sync deduplicates records regardless of JSON object key order", () => {
