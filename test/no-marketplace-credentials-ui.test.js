@@ -21,3 +21,12 @@ test("frontend keeps manual Ozon tariff entry and Wildberries JSON import", () =
   assert.match(html, /boxFile/);
   assert.match(html, /Загрузи совместимые JSON-файлы тарифов WB/);
 });
+
+
+test("manual Ozon tariffs require a named source and a non-future effective date", () => {
+  assert.match(html, /id="ozonManualDate" type="date" required/);
+  assert.match(html, /id="ozonManualSource" type="text" maxlength="120" required/);
+  assert.match(html, /if\(!date\|\|date>today\|\|!source\|\|!\['fbo','fbs'\]\.includes\(scheme\)\)/);
+  assert.match(html, /Калькулятор не изменён/);
+  assert.match(html, /Источник: '\+source\+'. Актуальность: '\+date/);
+});
