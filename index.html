@@ -589,6 +589,7 @@ function applyWBTariffs(){
  el('returns').value=returnReserve.toFixed(2);
  el('storage').value=storage.toFixed(2);
  calc();
+ if(hasPlan('pro'))updateTargetPrice();
  const coefficient=scheme==='fbo'?warehouse.boxDeliveryCoefExpr:warehouse.boxDeliveryMarketplaceCoefExpr;
  setWBStatus('Подставлено: комиссия '+commission+'%; склад «'+(warehouse.warehouseName||'без названия')+'»; прямая доставка '+money(logistics)+'; резерв возвратов/брака '+money(returnReserve)+' на выкупленную единицу; хранение '+money(storage)+'. Резерв не рассчитывается автоматически по проценту выкупа и не должен дублировать расходы на невыкуп. Объём '+liters+' л, хранение '+storageDays+' дн. Коэффициенты WB из ответа API: доставка '+deliveryCoef+'%, хранение '+storageCoef+'% (уже включены в ставки, повторно не умножаются). Проверь остальные расходы перед сохранением.',false);
 }
@@ -993,6 +994,7 @@ function applyOzonManualTariffs(){
   if(raw!=='')el(target).value=Number(raw).toFixed(2);
  }
  calc();
+ if(hasPlan('pro'))updateTargetPrice();
  const displayScheme=scheme.toUpperCase();
  el('ozonManualStatus').textContent='В калькулятор подставлена комиссия '+commission+'% ('+displayScheme+'). Источник: '+source+'. Актуальность: '+date+'. Остальные пустые поля расходов оставлены без изменений. Проверь итог с фактическими начислениями Ozon.';
  el('ozonManualStatus').className='tariffStatus';
