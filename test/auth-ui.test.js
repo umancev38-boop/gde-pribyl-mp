@@ -29,12 +29,12 @@ test("auth actions stay disabled until phone and password meet server validation
 });
 
 
-test("root and published calculator pages stay identical and reset every input to its example defaults", () => {
+test("root and published calculator pages stay identical and reset clears every calculator field", () => {
   assert.equal(html, publishedHtml, "API root and Render static publish files must not drift");
   const reset = html.match(/function resetExample\(\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(reset, "resetExample handler must exist");
   assert.ok(!reset[1].includes("continue"), "reset must not skip any calculator field");
-  assert.match(html, /const DEFAULT_VALUES=Object\.fromEntries\(ids\.map/);
-  assert.ok(reset[1].includes("field.value=DEFAULT_VALUES[id]??''"), "reset must restore every field's original example value");
+  assert.ok(reset[1].includes("field.value=''"), "reset must clear every calculator field");
+  assert.ok(reset[1].includes("el('targetMargin').value=''"), "reset must clear target margin");
   assert.ok(reset[1].includes("calc()"), "reset must recalculate results");
 });
