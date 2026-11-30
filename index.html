@@ -1033,6 +1033,7 @@ document.addEventListener('click',event=>{
 },true);
 const paymentReturn=new URLSearchParams(location.search).get('payment');
 if(paymentReturn==='failed')paymentStatus.textContent='Платёж не завершён. Подписка не активирована.';
+else if(paymentReturn==='verification_failed')paymentStatus.textContent='Не удалось подтвердить платёж при возврате. Если оплата прошла, обнови страницу через несколько секунд или обратись в поддержку.';
 else if(paymentReturn==='return')paymentStatus.textContent='Проверяем подтверждение платежа от Robokassa…';
 checkPaymentConfig();
 refreshSubscription();
