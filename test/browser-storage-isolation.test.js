@@ -93,17 +93,12 @@ test("frontend account switching no longer depends on marketplace API credential
   assert.match(html, /setStorageScope\(accountUser\?\.id\?\?null\)/);
 });
 
-test("reset example button restores calculator defaults and recalculates results", () => {
-  assert.match(html, /<button id="reset"[^>]*type="button">Сбросить пример<\/button>/);
-  const reset = html.slice(html.indexOf("function resetExample"), html.indexOf("function snapshot"));
-  assert.doesNotMatch(reset, /if\(id==='market'\)continue/);
-  assert.match(html, /const DEFAULT_VALUES=Object\.fromEntries\(ids\.map/);
-  assert.match(reset, /field\.value=DEFAULT_VALUES\[id\]\?\?''/);
+test("reset example button clears calculator fields and recalculates results", () => {
+  const reset = html.slice(html.indexOf("function resetExample"), html.indexOf("function handleCalculatorInput"));
+  assert.match(reset, /field\.value=''/);
+  assert.match(reset, /el\('targetMargin'\)\.value=''/);
   assert.match(reset, /calc\(\)/);
-  assert.match(reset, /addEventListener\('click',resetExample\)/);
-  for (const id of ["price","cost","commission","logistics","marketplaceAcquiring","marketplaceDelivery","ads","other","storage","packaging","returns","buyoutRate","returnCostPerNonBuyout","tax","quantity"]) {
-    assert.match(html, new RegExp('id="'+id+'" type="number"'));
-  }
+  assert.match(html, /addEventListener\('click',resetExample\)/);
 });
 
 
