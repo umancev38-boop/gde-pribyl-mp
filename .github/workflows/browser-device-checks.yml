@@ -2,6 +2,8 @@ name: Browser device checks
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [test/browser-device-matrix]
   workflow_dispatch:
 permissions:
   contents: read
