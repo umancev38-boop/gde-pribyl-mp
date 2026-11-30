@@ -200,8 +200,8 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
  <div class="field"><label for="ozonManualDelivery">Доставка до покупателя, ₽</label><input id="ozonManualDelivery" type="number" min="0" step="0.01" placeholder="Необязательно"></div>
  <div class="field"><label for="ozonManualStorage">Хранение, ₽ на единицу</label><input id="ozonManualStorage" type="number" min="0" step="0.01" placeholder="Необязательно"></div>
  <div class="field"><label for="ozonManualReturns">Резерв возвратов и прочих удержаний, ₽</label><input id="ozonManualReturns" type="number" min="0" step="0.01" placeholder="Необязательно"></div>
- <div class="field"><label for="ozonManualDate">Дата, на которую актуальны значения</label><input id="ozonManualDate" type="date"></div>
- <div class="field"><label for="ozonManualSource">Источник данных</label><input id="ozonManualSource" type="text" maxlength="120" placeholder="Например, отчёт Ozon за неделю"></div>
+ <div class="field"><label for="ozonManualDate">Дата, на которую актуальны значения</label><input id="ozonManualDate" type="date" required></div>
+ <div class="field"><label for="ozonManualSource">Источник данных</label><input id="ozonManualSource" type="text" maxlength="120" required placeholder="Например, отчёт Ozon за неделю"></div>
 </div>
 <div class="tariffTools"><button id="applyOzonManualTariffs" type="button">Применить введённые значения</button></div>
 <div id="ozonManualStatus" class="tariffStatus warn" role="status" aria-live="polite">Данные не введены. Никакие тарифы Ozon не подставляются автоматически.</div>
@@ -892,6 +892,15 @@ async function syncAccount(){
 el('syncAccount').addEventListener('click',syncAccount);
 
 function applyOzonManualTariffs(){
+ const date=el('ozonManualDate').value;
+ const source=el('ozonManualSource').value.trim();
+ const scheme=el('ozonManualScheme').value;
+ const now=new Date();
+ const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+ if(!date||date>today||!source||!['fbo','fbs'].includes(scheme)){
+  el('ozonManualStatus').textContent='Укажи источник, дату актуальности не позднее сегодняшней и корректную схему FBO/FBS. Калькулятор не изменён.';
+  el('ozonManualStatus').className='tariffStatus warn';return;
+ }
  const commissionRaw=el('ozonManualCommission').value.trim();
  const commission=commissionRaw===''?NaN:Number(commissionRaw);
  if(!Number.isFinite(commission)||commission<0||commission>100){
@@ -913,10 +922,8 @@ function applyOzonManualTariffs(){
   if(raw!=='')el(target).value=Number(raw).toFixed(2);
  }
  calc();
- const date=el('ozonManualDate').value||'дата не указана';
- const source=el('ozonManualSource').value.trim()||'источник не указан';
- const scheme=el('ozonManualScheme').value.toUpperCase();
- el('ozonManualStatus').textContent='В калькулятор подставлена комиссия '+commission+'% ('+scheme+'). Источник: '+source+'. Актуальность: '+date+'. Остальные пустые поля расходов оставлены без изменений. Проверь итог с фактическими начислениями Ozon.';
+ const displayScheme=scheme.toUpperCase();
+ el('ozonManualStatus').textContent='В калькулятор подставлена комиссия '+commission+'% ('+displayScheme+'). Источник: '+source+'. Актуальность: '+date+'. Остальные пустые поля расходов оставлены без изменений. Проверь итог с фактическими начислениями Ozon.';
  el('ozonManualStatus').className='tariffStatus';
 }
 el('applyOzonManualTariffs').addEventListener('click',applyOzonManualTariffs);
