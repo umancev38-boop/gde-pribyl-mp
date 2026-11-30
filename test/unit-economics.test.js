@@ -15,7 +15,7 @@ const targetSource = html.slice(targetStart, targetEnd);
 
 function runTargetPrice(overrides = {}) {
   const { elements } = runCalc(overrides);
-  elements.targetMargin = { value: "20", textContent: "", className: "" };
+  elements.targetMargin = { value: String(overrides.targetMargin ?? "20"), textContent: "", className: "" };
   elements.targetPriceResult = { value: "", textContent: "", className: "" };
   elements.targetPriceHint = { value: "", textContent: "", className: "" };
   const context = {
