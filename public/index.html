@@ -140,19 +140,19 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <div id="targetPriceContent" hidden><div class="field"><label for="targetMargin">Целевая маржинальность, %</label><input id="targetMargin" type="number" min="0" max="90" step="0.5" value="20"></div><div class="result"><div id="targetPriceResult" class="profit">—</div><small id="targetPriceHint">Рекомендуемая цена продажи</small></div></div></section>
 <section class="panel tariffPanel" aria-labelledby="tariffTitle">
 <h2 id="tariffTitle">Тарифы Wildberries</h2>
-<p class="tariffIntro">Загрузи JSON-ответы официального WB API: комиссии по категориям и тарифы для коробов. Модуль выберет категорию и склад, рассчитает доставку и хранение по объёму и подставит значения в калькулятор.</p>
+<p class="tariffIntro">Загрузи совместимые JSON-файлы тарифов WB, если они у тебя уже есть. Сервис не обращается к API и не требует ключей. Модуль проверит структуру, предложит категорию и склад и рассчитает расходы по введённым параметрам.</p>
 <div class="tariffGrid">
 <div class="field">
 <label for="commissionFile">1. Файл комиссий WB (JSON)</label>
 <label class="fileButton" for="commissionFile">Загрузить комиссии</label>
 <input id="commissionFile" type="file" accept=".json,application/json">
-<span class="hint">Ответ метода GET /api/v1/tariffs/commission</span>
+<span class="hint">Совместимый JSON со ставками комиссий по категориям WB</span>
 </div>
 <div class="field">
 <label for="boxFile">2. Файл тарифов коробов (JSON)</label>
 <label class="fileButton" for="boxFile">Загрузить тарифы складов</label>
 <input id="boxFile" type="file" accept=".json,application/json">
-<span class="hint">Ответ GET /api/v1/tariffs/box?date=ГГГГ-ММ-ДД</span>
+<span class="hint">Совместимый JSON с тарифами складов WB</span>
 </div>
 <div class="field">
 <label for="wbCategory">Категория товара</label>
@@ -358,7 +358,7 @@ function calc(){
  el('margin').textContent=valid?margin.toFixed(1).replace('.',',')+'%':'—';el('total').textContent=valid?show(profit*q):'—';el('expenses').textContent=valid?show(expenses*q):'—';el('expensePerUnit').textContent=valid?show(expenses):'—';el('breakeven').textContent=valid?show(be):'—';
  el('feeValue').textContent=valid?show(fee):'—';el('taxValue').textContent=valid?show(tax):'—';el('costValue').textContent=valid?show(c):'—';el('opsValue').textContent=valid?show(ops-ret):'—';el('returnsValue').textContent=valid?show(ret):'—';
  el('marketLabel').textContent=el('market').value+' · по введённым параметрам';
- el('validation').textContent=valid?'Важно: предварительная модель. Расход на невыкуп распределяется на выкупленные продажи по формуле: стоимость одного невыкупа × (100% − процент выкупа) / процент выкупа. Предполагается, что каждый недовыкупленный заказ возвращается и указанная стоимость включает все расходы по нему. Не дублируй эти суммы в логистике и дополнительном резерве. Тарифы WB подставляются только после загрузки официальных JSON-ответов API; Ozon требует проверки фактических удержаний в кабинете продавца.':'Проверь данные: цена должна быть больше нуля; расходы не могут быть отрицательными; комиссия и налог должны быть от 0 до 100%, а вместе меньше 100%; процент выкупа должен быть больше 0 и не выше 100%; количество продаж должно быть целым числом не меньше 1.';
+ el('validation').textContent=valid?'Важно: предварительная модель. Расход на невыкуп распределяется на выкупленные продажи по формуле: стоимость одного невыкупа × (100% − процент выкупа) / процент выкупа. Предполагается, что каждый недовыкупленный заказ возвращается и указанная стоимость включает все расходы по нему. Не дублируй эти суммы в логистике и дополнительном резерве. Тарифы WB подставляются только после загрузки совместимого JSON-файла; тарифы Ozon вводятся вручную. Все ставки необходимо сверять с фактическими начислениями.':'Проверь данные: цена должна быть больше нуля; расходы не могут быть отрицательными; комиссия и налог должны быть от 0 до 100%, а вместе меньше 100%; процент выкупа должен быть больше 0 и не выше 100%; количество продаж должно быть целым числом не меньше 1.';
  return {market:el('market').value,price:p,cost:c,commission:raw.commission,logistics:l,marketplaceAcquiring:acq,marketplaceDelivery:delivery,ads:a,other:o,storage:s,packaging:pack,buyoutRate:raw.buyoutRate,returnCostPerNonBuyout:returnCost,manualReturns:manualRet,expectedReturns,returns:ret,tax:raw.tax,quantity:q,profit,margin,total:profit*q,expenses,expensesPerUnit:expenses,expensesTotal:expenses*q,breakeven:be,valid};
 }
 function resetExample(){
