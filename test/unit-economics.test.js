@@ -89,3 +89,10 @@ test("invalid percentages and fractional sale quantities are rejected", () => {
   assert.equal(runCalc({ quantity: "1.5" }).result.valid, false);
   assert.equal(runCalc({ logistics: "-1" }).result.valid, false);
 });
+
+
+test("tax input clearly states the simplified price-based tax assumption", () => {
+  assert.ok(html.includes("Налог в модели, % от цены продажи"));
+  assert.ok(html.includes("налог считается как указанная ставка от цены продажи"));
+  assert.ok(html.includes("сервис не определяет налоговый режим и не рассчитывает его автоматически"));
+});
