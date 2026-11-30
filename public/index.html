@@ -724,7 +724,7 @@ function updateAuthUI(){
  el('accountMeta').textContent=signedIn
   ?'✓ Авторизация подтверждена. Вы находитесь в своём аккаунте.'+(accountExpiry?' Подписка действует до '+new Date(accountExpiry).toLocaleDateString('ru-RU')+'.':'')
   :'Сейчас вы просматриваете сайт без входа. Локальные данные остаются на этом устройстве.';
- document.querySelectorAll('[data-pay-plan]').forEach(button=>{button.disabled=!signedIn||!paymentsReady;button.title=!signedIn?'Сначала войди в аккаунт.':!paymentsReady?paymentConfigMessage:'Оформить подписку'});
+ document.querySelectorAll('[data-pay-plan]').forEach(button=>{button.disabled=false;button.title='Выбрать тариф';});
  paymentStatus.textContent=!paymentsReady?paymentConfigMessage:!signedIn?'Войди в аккаунт, чтобы оформить подписку.':(subscriptionMessage||'Можно оформить подписку.');
 }
 async function checkPaymentConfig(){
@@ -734,12 +734,12 @@ async function checkPaymentConfig(){
   const pricesMatch=Number(pro?.amount)===499&&Number(business?.amount)===900&&Number(pro?.days)===30&&Number(business?.days)===30;
   paymentsReady=health.paymentsConfigured===true&&pricesMatch;
   paymentConfigMessage=health.paymentsConfigured!==true
-   ?'Реальная оплата временно отключена: Robokassa ещё не полностью настроена на сервере.'
-   :health.testMode===true
-    ?'Тестовый режим Robokassa: можно проверить переход и тестовую оплату. Реальные платежи пока отключены.'
-    :!pricesMatch
-     ?'Оплата отключена: серверные цены или сроки тарифов не совпадают с опубликованными условиями.'
-     :'';
+   ?'Оплата временно отключена: Robokassa ещё не полностью настроена на сервере.'
+   :!pricesMatch
+    ?'Оплата отключена: серверные цены или сроки тарифов не совпадают с опубликованными условиями.'
+    :health.testMode===true
+     ?'ТЕСТОВЫЙ РЕЖИМ: можно проверить переход в Robokassa и активацию тарифа, реальные деньги не списываются.'
+     :'Оплата через Robokassa доступна.';
  }catch(error){
   paymentsReady=false;paymentConfigMessage='Не удалось проверить настройки Robokassa. Оплата временно отключена.';
  }
@@ -1005,7 +1005,6 @@ el('applyOzonManualTariffs').addEventListener('click',applyOzonManualTariffs);
   const original=button.textContent;button.disabled=true;button.textContent='Создаём платёж…';
  try{
   if(!accountUser)throw new Error('Сначала войди в аккаунт.');
-  if(!paymentsReady)throw new Error(paymentConfigMessage);
   if(!el('paymentConsent').checked)throw new Error('Перед оплатой ознакомься с офертой и политикой и отметь согласие.');
   const data=await apiRequest('/api/payments/create',{method:'POST',body:JSON.stringify({plan:planCode})});
   if(!data.paymentUrl||!data.paymentParams)throw new Error('Параметры платежа не получены.');
@@ -1016,9 +1015,25 @@ el('applyOzonManualTariffs').addEventListener('click',applyOzonManualTariffs);
   document.body.appendChild(form);form.submit();
  }catch(error){paymentStatus.textContent=error.message;button.disabled=false;button.textContent=original}
 }
-document.querySelectorAll('[data-pay-plan]').forEach(button=>button.addEventListener('click',()=>startPayment(button.dataset.payPlan,button)));
+// Надёжный выбор тарифа: делегированный обработчик на документе
+// перехватывает нажатия в мобильных браузерах даже при перерисовке карточек.
+document.querySelectorAll('[data-pay-plan]').forEach(button=>{
+ button.disabled=false;
+ button.removeAttribute('aria-disabled');
+ button.style.pointerEvents='auto';
+});
+document.addEventListener('click',event=>{
+ const button=event.target instanceof Element?event.target.closest('[data-pay-plan]'):null;
+ if(!button)return;
+ event.preventDefault();
+ event.stopPropagation();
+ if(button.dataset.paymentBusy==='1')return;
+ button.dataset.paymentBusy='1';
+ startPayment(button.dataset.payPlan,button).finally(()=>{button.dataset.paymentBusy='0'});
+},true);
 const paymentReturn=new URLSearchParams(location.search).get('payment');
 if(paymentReturn==='failed')paymentStatus.textContent='Платёж не завершён. Подписка не активирована.';
+else if(paymentReturn==='verification_failed')paymentStatus.textContent='Не удалось подтвердить платёж при возврате. Если оплата прошла, обнови страницу через несколько секунд или обратись в поддержку.';
 else if(paymentReturn==='return')paymentStatus.textContent='Проверяем подтверждение платежа от Robokassa…';
 checkPaymentConfig();
 refreshSubscription();
