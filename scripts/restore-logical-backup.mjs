@@ -1,4 +1,5 @@
 import { createReadStream } from "node:fs";
+import crypto from "node:crypto";
 import { createGunzip } from "node:zlib";
 import { createInterface } from "node:readline";
 import { Pool } from "pg";
@@ -10,6 +11,8 @@ if (process.env.ALLOW_DESTRUCTIVE_RESTORE !== "true") {
   throw new Error("Refusing restore: set ALLOW_DESTRUCTIVE_RESTORE=true only for a disposable test database.");
 }
 const parsedUrl = new URL(databaseUrl);
+const backupSecret = process.env.BACKUP_EXPORT_TOKEN || "";
+if (backupSecret.length < 48) throw new Error("BACKUP_EXPORT_TOKEN must be set to verify the archive signature.");
 if (!["localhost", "127.0.0.1", "::1"].includes(parsedUrl.hostname) ||
     !/(restore_test|backup_test)/i.test(decodeURIComponent(parsedUrl.pathname))) {
   throw new Error("Refusing restore: target must be a local disposable database named *_restore_test or *_backup_test.");
@@ -26,6 +29,7 @@ const lines = createInterface({
 let manifest = null;
 let complete = false;
 let tableCount = 0;
+const archiveHmac = crypto.createHmac("sha256", backupSecret);
 const sequenceRecords = [];
 const tables = [];
 
@@ -33,6 +37,17 @@ try {
   for await (const line of lines) {
     if (!line.trim()) continue;
     const record = JSON.parse(line);
+    if (record.type === "complete") {
+      const expectedSignature = archiveHmac.digest("hex");
+      const suppliedSignature = String(record.hmac || "");
+      if (!/^[a-f0-9]{64}$/i.test(suppliedSignature) ||
+          !crypto.timingSafeEqual(Buffer.from(expectedSignature, "hex"), Buffer.from(suppliedSignature, "hex"))) {
+        throw new Error("Backup signature verification failed.");
+      }
+      complete = record.tableCount === tableCount && record.exportedAt === manifest?.exportedAt;
+      continue;
+    }
+    archiveHmac.update(line + "\n");
     if (record.type === "manifest") {
       if (manifest || record.format !== "gde-pribyl-mp-logical-backup" || record.version !== 1) {
         throw new Error("Unsupported or duplicate backup manifest.");
@@ -48,8 +63,6 @@ try {
       tableCount++;
     } else if (record.type === "sequences") {
       sequenceRecords.push(...(record.items || []));
-    } else if (record.type === "complete") {
-      complete = record.tableCount === tableCount && record.exportedAt === manifest?.exportedAt;
     } else {
       throw new Error("Unknown backup record type.");
     }
