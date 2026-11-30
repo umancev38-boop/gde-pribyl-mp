@@ -75,7 +75,7 @@ test("restored account sessions automatically sync cloud data on startup", () =>
 
 test("successful login, registration and recovery sync account data after authentication", () => {
   const auth = html.slice(html.indexOf("async function runAuthAction"), html.indexOf("function normalizePhoneInput"));
-  assert.ok(auth.includes("await refreshSubscription();\\n  await syncAccount();"));
+  assert.ok(auth.indexOf("await refreshSubscription();")>=0);\n  assert.ok(auth.indexOf("await syncAccount();")>auth.indexOf("await refreshSubscription();"));
 });
 
 test("cloud sync deduplicates records regardless of JSON object key order", () => {
