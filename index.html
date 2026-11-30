@@ -762,7 +762,7 @@ async function refreshOwnerOverview(){
  }catch(error){status.textContent='Не удалось загрузить сводку: '+error.message;status.className='accountStatus warn'}
 }
 el('refreshOwnerOverview').addEventListener('click',refreshOwnerOverview);
-async function refreshSubscription(){
+async function refreshSubscription({syncData=false}={}){
  try{
   const data=await apiRequest('/api/auth/me');
   accountUser=data.user;currentPlan=['free','pro','business'].includes(data.plan)?data.plan:'free';
@@ -778,6 +778,7 @@ async function refreshSubscription(){
  recordsPanel.style.display='';renderRecords();
  updateAuthUI();updatePlanUI();
  await refreshOwnerOverview();
+ if(syncData&&accountUser)await syncAccount();
 }
 function applyAuthResult(data, message){
  if(data.sessionToken){authToken=data.sessionToken;localStorage.setItem('gpm_auth_token',authToken)}
@@ -809,6 +810,7 @@ async function runAuthAction(buttonId, action){
    applyAuthResult(data,'Доступ восстановлен. Сохрани новые резервные коды, старые больше не работают.');
   }
   await refreshSubscription();
+  await syncAccount();
  }catch(error){setAccountStatus(error.message,true);updateAuthUI()}
  finally{button.disabled=false}
 }
@@ -1005,7 +1007,7 @@ refreshSubscription();
 if(paymentReturn==='return'){
  let attempts=0;
  const poll=setInterval(async()=>{
-  attempts++;await refreshSubscription();
+  attempts++;await refreshSubscription({syncData:true});
   if(paymentStatus.textContent.startsWith('Активна подписка')||attempts>=8)clearInterval(poll);
  },2500);
 }
