@@ -113,35 +113,23 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
     assert.equal(crossOriginPayment.status, 403, "cross-origin requests must not create payment sessions");
 
     const me = await request("/api/auth/me", { headers: { Cookie: "gpm_session=" + firstCookie } });
-    const marketplaceAccess = await request("/api/marketplaces", {
-      headers: { Cookie: "gpm_session=" + firstCookie }
-    });
 
-    assert.equal(marketplaceAccess.status, 403, "FREE plan must not access marketplace integrations");
-
-    for (const provider of ["wildberries", "ozon"]) {
-      const credentials = provider === "wildberries"
-        ? { token: "synthetic-wb-token-that-is-never-sent" }
-        : { clientId: "123456", apiKey: "synthetic-ozon-key-that-is-never-sent" };
-      const connect = await request("/api/marketplaces/" + provider + "/credentials", {
-        method: "PUT",
+    // Marketplace credential endpoints are intentionally removed for the no-key product model.
+    for (const endpoint of [
+      ["/api/marketplaces", "GET"],
+      ["/api/marketplaces/wildberries/credentials", "PUT"],
+      ["/api/marketplaces/ozon/credentials", "PUT"],
+      ["/api/marketplaces/wildberries/refresh", "POST"],
+      ["/api/marketplaces/ozon/refresh", "POST"],
+      ["/api/marketplaces/wildberries", "DELETE"],
+      ["/api/marketplaces/ozon", "DELETE"]
+    ]) {
+      const response = await request(endpoint[0], {
+        method: endpoint[1],
         headers: { ...originHeader, Cookie: "gpm_session=" + firstCookie },
-        body: JSON.stringify(credentials)
+        body: endpoint[1] === "GET" || endpoint[1] === "DELETE" ? undefined : "{}"
       });
-      assert.equal(connect.status, 403, "FREE plan must not connect " + provider);
-
-      const refresh = await request("/api/marketplaces/" + provider + "/refresh", {
-        method: "POST",
-        headers: { ...originHeader, Cookie: "gpm_session=" + firstCookie },
-        body: "{}"
-      });
-      assert.equal(refresh.status, 403, "FREE plan must not refresh " + provider);
-
-      const disconnect = await request("/api/marketplaces/" + provider, {
-        method: "DELETE",
-        headers: { ...originHeader, Cookie: "gpm_session=" + firstCookie }
-      });
-      assert.equal(disconnect.status, 403, "FREE plan must not call " + provider + " integration routes");
+      assert.equal(response.status, 404, "Marketplace API endpoint must not exist: " + endpoint.join(" "));
     }
 
     const paymentAttempt = await request("/api/payments/create", {
@@ -408,15 +396,6 @@ test("registration, login, logout, PostgreSQL sync and FREE limits", {
 });
 
 // Regression coverage for tenant-scoped tombstones and stable legacy record IDs.
-
-
-test("marketplace refresh writes are conditional on the exact credential version", () => {
-  const server = readFileSync(new URL("../server.js", import.meta.url), "utf8");
-  assert.ok(server.includes("async function syncMarketplace(userId, marketplace, credentialRecord)"));
-  assert.ok(server.includes("WHERE user_id=$1 AND marketplace=$2 AND encrypted_credentials=$3 AND nonce=$5 AND auth_tag=$6"));
-  assert.ok(server.includes("Ключи маркетплейса изменились во время обновления"));
-  assert.ok(server.includes("SET last_error=$6,updated_at=NOW() WHERE user_id=$1 AND marketplace=$2 AND encrypted_credentials=$3 AND nonce=$4 AND auth_tag=$5"));
-});
 
 
 test("account data reads use one read-only repeatable-read snapshot", () => {
