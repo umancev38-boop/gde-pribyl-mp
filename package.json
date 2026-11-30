@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node --check server.js && node server.js",
-    "check": "node --check server.js",
+    "check": "node --check server.js && node --check scripts/restore-logical-backup.mjs",
     "test": "node --test"
   },
   "engines": {
