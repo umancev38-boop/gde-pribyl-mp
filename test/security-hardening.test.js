@@ -28,3 +28,10 @@ test("production static site has a restrictive CSP and disables framing and obje
   assert.ok(blueprint.includes("upgrade-insecure-requests"));
   assert.ok(blueprint.includes("X-Frame-Options"));
 });
+
+
+test("API starts listening only after database schema initialization and round-trip verification", () => {
+  const startup = server.slice(server.indexOf("async function startServer"));
+  assert.match(startup, /await initDb\(\);[\s\S]*await verifyDbRoundTrip\(\);[\s\S]*app\.listen\(PORT/);
+  assert.doesNotMatch(server, /app\.listen\(PORT,\s*async/);
+});
