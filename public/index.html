@@ -519,7 +519,7 @@ function applyWBTariffs(){
  if(liters===null||liters<=0||storageDays===null||storageDays<0||!Number.isInteger(storageDays)||returnReserve===null||returnReserve<0){
   setWBStatus('Проверь объём (больше 0 л), дни хранения (целое число от 0) и резерв логистики (неотрицательное число).',true);return;
  }
- if(commission===null||commission<=0||commission>100){setWBStatus('В выбранной категории отсутствует корректная комиссия '+(scheme==='fbo'?commissionField)+'. Выбери другую категорию или проверь выгрузку.',true);return}
+ if(commission===null||commission<=0||commission>100){setWBStatus('В выбранной категории отсутствует корректная комиссия '+commissionField+'. Выбери другую категорию или проверь выгрузку.',true);return}
  const deliveryBase=parseWBNumber(scheme==='fbo'?warehouse.boxDeliveryBase:warehouse.boxDeliveryMarketplaceBase);
  const deliveryLiter=parseWBNumber(scheme==='fbo'?warehouse.boxDeliveryLiter:warehouse.boxDeliveryMarketplaceLiter);
  const deliveryCoef=parseWBNumber(scheme==='fbo'?warehouse.boxDeliveryCoefExpr:warehouse.boxDeliveryMarketplaceCoefExpr);
