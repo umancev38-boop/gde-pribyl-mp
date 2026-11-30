@@ -43,7 +43,7 @@ function runCalc(overrides = {}) {
   }]));
   const context = {
     ids,
-    el: id => elements[id],
+    el: id => elements[id] || (elements[id] = { value: values[id] ?? "", textContent: "", className: "" }),
     money: n => Number(n).toFixed(2) + " ₽",
     show: n => Number.isFinite(n) ? Number(n).toFixed(2) + " ₽" : "—"
   };
