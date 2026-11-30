@@ -24,6 +24,8 @@ test("WB contract simulator uses both tariff endpoints and normalizes fixture da
   assert.equal(result.warehouses.length, 2);
   assert.equal(result.categories[0].kgvpMarketplace, 15.5);
   assert.equal(result.warehouses[0].boxDeliveryBase, 50);
+  assert.equal(result.warehouses[0].boxDeliveryCoefExpr, 170);
+  assert.equal(result.warehouses[0].boxStorageCoefExpr, 170);
   assert.equal(result.currency, "RUB");
   assert.equal(JSON.stringify(result).includes(token), false);
 });
