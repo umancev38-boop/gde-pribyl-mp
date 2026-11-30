@@ -194,7 +194,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <h2 id="ozonManualTitle">Тарифы Ozon без API-ключей</h2>
 <p class="tariffIntro">Введи значения из доступной тебе выгрузки, отчёта или расчёта Ozon. Никакого подключения к кабинету и API-ключей не требуется. Пустые поля расходов не меняют текущие значения калькулятора.</p>
 <div class="tariffGrid">
- <div class="field"><label for="ozonManualScheme">Схема продажи</label><select id="ozonManualScheme"><option value="fbo">FBO</option><option value="fbs">FBS</option></select></div>
+ <div class="field"><label for="ozonManualScheme">Схема продажи (для справки)</label><select id="ozonManualScheme"><option value="fbo">FBO</option><option value="fbs">FBS</option></select></div>
  <div class="field"><label for="ozonManualCommission">Комиссия, % *</label><input id="ozonManualCommission" type="number" min="0" max="100" step="0.01" placeholder="Например, 15"></div>
  <div class="field"><label for="ozonManualAcquiring">Эквайринг, ₽ за продажу</label><input id="ozonManualAcquiring" type="number" min="0" step="0.01" placeholder="Необязательно"></div>
  <div class="field"><label for="ozonManualDelivery">Доставка до покупателя, ₽</label><input id="ozonManualDelivery" type="number" min="0" step="0.01" placeholder="Необязательно"></div>
@@ -203,6 +203,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
  <div class="field"><label for="ozonManualDate">Дата, на которую актуальны значения</label><input id="ozonManualDate" type="date" required></div>
  <div class="field"><label for="ozonManualSource">Источник данных</label><input id="ozonManualSource" type="text" maxlength="120" required placeholder="Например, отчёт Ozon за неделю"></div>
 </div>
+<p class="hint" id="ozonSchemeNotice">Выбранная схема сохраняется только для справки и отображается в подтверждении. Она не переключает формулы автоматически. Вводи комиссию и расходы именно для выбранной схемы; пустые поля остаются без изменений.</p>
 <div class="tariffTools"><button id="applyOzonManualTariffs" type="button">Применить введённые значения</button></div>
 <div id="ozonManualStatus" class="tariffStatus warn" role="status" aria-live="polite">Данные не введены. Никакие тарифы Ozon не подставляются автоматически.</div>
 <p class="hint">Это ручные значения, а не автоматически подтверждённые тарифы Ozon. Сохраняй дату и источник, сверяй ставки с фактическими начислениями. Не включай одну и ту же услугу одновременно в доставку и резерв.</p>

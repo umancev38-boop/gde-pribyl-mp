@@ -30,3 +30,11 @@ test("manual Ozon tariffs require a named source and a non-future effective date
   assert.match(html, /Калькулятор не изменён/);
   assert.match(html, /Источник: '\+source\+'. Актуальность: '\+date/);
 });
+
+
+test("Ozon FBO/FBS scheme is explicitly informational and does not imply automatic formula switching", () => {
+  assert.match(html, /Схема продажи \(для справки\)/);
+  assert.match(html, /Выбранная схема сохраняется только для справки и отображается в подтверждении/);
+  assert.match(html, /Она не переключает формулы автоматически/);
+  assert.match(html, /const displayScheme=scheme\.toUpperCase\(\);/);
+});
