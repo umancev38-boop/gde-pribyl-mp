@@ -24,3 +24,36 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
       - name: Run browser and responsive checks
         run: node --test tests/browser-smoke.mjs
+      - name: Smoke-test published website and API
+        shell: bash
+        run: |
+          set -euo pipefail
+          site_url="https://gde-pribyl-mp.onrender.com"
+          api_url="https://gde-pribyl-mp-api.onrender.com/health"
+
+          site_ok=false
+          for attempt in {1..8}; do
+            if curl --silent --show-error --fail --max-time 25 "$site_url" -o /tmp/site.html; then
+              if grep -q "Где прибыль МП" /tmp/site.html; then
+                site_ok=true
+                break
+              fi
+            fi
+            echo "Website not ready yet (attempt $attempt/8)"
+            sleep 15
+          done
+          test "$site_ok" = true
+
+          api_ok=false
+          for attempt in {1..8}; do
+            if curl --silent --show-error --fail --max-time 25 "$api_url" -o /tmp/health.json; then
+              if node -e 'const h=require("/tmp/health.json"); if(h.ok!==true || h.version!=="1.0.0" || h.databaseHealthy!==true) process.exit(1)'; then
+                api_ok=true
+                break
+              fi
+            fi
+            echo "API/database not ready yet (attempt $attempt/8)"
+            sleep 15
+          done
+          test "$api_ok" = true
+          echo "Published website and API/database health checks passed."
