@@ -31,7 +31,6 @@ app.use((req, res, next) => {
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || process.env.SITE_URL || "https://gde-pribyl-mp.onrender.com";
 const FRONTEND_ORIGINS = new Set([
   "https://gde-pribyl-mp.onrender.com",
-  "https://gde-pribyl-mp.layero.app",
   FRONTEND_ORIGIN,
   ...(process.env.FRONTEND_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean),
 ]);
@@ -647,13 +646,12 @@ app.get("/api/account/data",rateLimit({ max: 60 }),requireUser,async(req,res)=>{
     await pool.query("INSERT INTO user_data_versions(user_id,version) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING",[req.user.id]);
     client=await pool.connect();
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
-    const [products,history,subscription,version,tombstones]=await Promise.all([
-      client.query("SELECT data FROM user_products WHERE user_id=$1 ORDER BY created_at",[req.user.id]),
-      client.query("SELECT data FROM user_history WHERE user_id=$1 ORDER BY created_at",[req.user.id]),
-      client.query("SELECT plan_code,expires_at FROM subscriptions WHERE user_id=$1 AND expires_at>NOW() ORDER BY expires_at DESC LIMIT 1",[req.user.id]),
-      client.query("SELECT version FROM user_data_versions WHERE user_id=$1",[req.user.id]),
-      client.query("SELECT record_id FROM user_data_tombstones WHERE user_id=$1",[req.user.id])
-    ]);
+    // A PostgreSQL transaction client must execute queries sequentially.
+    const products=await client.query("SELECT data FROM user_products WHERE user_id=$1 ORDER BY created_at",[req.user.id]);
+    const history=await client.query("SELECT data FROM user_history WHERE user_id=$1 ORDER BY created_at",[req.user.id]);
+    const subscription=await client.query("SELECT plan_code,expires_at FROM subscriptions WHERE user_id=$1 AND expires_at>NOW() ORDER BY expires_at DESC LIMIT 1",[req.user.id]);
+    const version=await client.query("SELECT version FROM user_data_versions WHERE user_id=$1",[req.user.id]);
+    const tombstones=await client.query("SELECT record_id FROM user_data_tombstones WHERE user_id=$1",[req.user.id]);
     const migrateLegacyRows=(rows,namespace)=>rows.map(row=>{
       const data=row.data;
       if(!data||typeof data!=="object"||Array.isArray(data)) throw new Error("Invalid stored account record");
