@@ -815,8 +815,15 @@ async function handleResult(req, res) {
   const amount = String(params.OutSum || "");
   const signature = String(params.SignatureValue || "");
   const userId = String(params.Shp_user || "");
+  console.info("Robokassa result received", JSON.stringify({
+    method: req.method,
+    invoicePresent: Boolean(invoiceId),
+    userFieldPresent: Boolean(userId),
+    signaturePresent: Boolean(signature)
+  }));
   if (!/^\d+$/.test(userId) || !/^\d+$/.test(invoiceId) || !/^\d+\.\d{2,6}$/.test(amount) ||
       !safeEqual(resultSignature(params), signature)) {
+    console.warn("Robokassa result rejected: invalid fields or signature");
     return res.status(400).send("BAD_SIGNATURE");
   }
 
@@ -829,15 +836,18 @@ async function handleResult(req, res) {
     );
     if (!found.rowCount) {
       await client.query("ROLLBACK");
+      console.warn("Robokassa result rejected: invoice not found");
       return res.status(404).send("UNKNOWN_INVOICE");
     }
     const payment = found.rows[0];
     if (String(payment.user_id || "") !== userId) {
       await client.query("ROLLBACK");
+      console.warn("Robokassa result rejected: user mismatch");
       return res.status(400).send("USER_MISMATCH");
     }
     if (Number(payment.amount).toFixed(2) !== Number(amount).toFixed(2)) {
       await client.query("ROLLBACK");
+      console.warn("Robokassa result rejected: amount mismatch");
       return res.status(400).send("AMOUNT_MISMATCH");
     }
     if (payment.status !== "paid") {
@@ -861,6 +871,7 @@ async function handleResult(req, res) {
       );
     }
     await client.query("COMMIT");
+    console.info("Robokassa result processed: payment paid and subscription ensured");
     return res.type("text/plain").send(`OK${invoiceId}`);
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
@@ -872,6 +883,7 @@ async function handleResult(req, res) {
 }
 
 app.post("/api/robokassa/result", handleResult);
+app.get("/api/robokassa/result", handleResult);
 app.get("/payment/success", (_req, res) => res.redirect(`${SITE_URL}/?payment=return`));
 app.get("/payment/fail", (_req, res) => res.redirect(`${SITE_URL}/?payment=failed`));
 
