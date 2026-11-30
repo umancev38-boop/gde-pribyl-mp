@@ -390,12 +390,19 @@ el('importData').addEventListener('change',async event=>{
   const importedDeletedIds=data.backupVersion>=2?data.deletedIds:[];
   if(!Array.isArray(importedDeletedIds)||importedDeletedIds.length>50000||importedDeletedIds.some(id=>typeof id!=='string'||id.length<1||id.length>128))throw new Error('Список удалённых записей в резервной копии повреждён.');
   const legacyOptional=['marketplaceAcquiring','marketplaceDelivery',...(data.backupVersion<3?['buyoutRate','returnCostPerNonBuyout']:[])];
-  const validRows=(arr,isProduct)=>arr.every(item=>{
-   if(!item||typeof item!=='object'||Array.isArray(item)||!item.values||typeof item.values!=='object'||Array.isArray(item.values)||typeof item.market!=='string')return false;
+  const validBackupRows=(arr,isProduct,legacyOptional)=>arr.every(item=>{
+   if(!item||typeof item!=='object'||Array.isArray(item)||!item.values||typeof item.values!=='object'||Array.isArray(item.values)||typeof item.market!=='string'||typeof item.values.market!=='string')return false;
    if(isProduct&&(typeof item.name!=='string'||!item.name.trim()))return false;
-   return ids.every(id=>(Object.hasOwn(item.values,id)||legacyOptional.includes(id))&&(!Object.hasOwn(item.values,id)||(typeof item.values[id]==='string'&&item.values[id].length<=100)));
+   const numericFields=ids.filter(id=>id!=='market');
+   if(!numericFields.every(id=>{
+    if(!Object.hasOwn(item.values,id))return legacyOptional.includes(id);
+    const value=item.values[id];
+    return typeof value==='string'&&value.trim()!==''&&value.length<=100&&Number.isFinite(Number(value))&&Number(value)>=0;
+   }))return false;
+   const values=Object.fromEntries(numericFields.map(id=>[id,Number(item.values[id]??(id==='buyoutRate'?'100':'0'))]));
+   return values.price>0&&values.commission<=100&&values.tax<=100&&values.buyoutRate>=0.1&&values.buyoutRate<=100&&values.commission+values.tax<100&&Number.isSafeInteger(values.quantity)&&values.quantity>=1;
   });
-  if(!validRows(data.products,true)||!validRows(data.history,false))throw new Error('Файл повреждён или имеет неподдерживаемую структуру.');
+  if(!validBackupRows(data.products,true,legacyOptional)||!validBackupRows(data.history,false,legacyOptional))throw new Error('Файл повреждён: проверь числовые поля, цену, ставки, выкуп и количество. Текущие данные не изменены.');
   const migrateRows=rows=>rows.map(item=>({...item,values:{marketplaceAcquiring:'0',marketplaceDelivery:'0',buyoutRate:'100',returnCostPerNonBuyout:'0',...item.values}}));
   const migratedProducts=migrateRows(data.products),migratedHistory=migrateRows(data.history);
   if(!confirm('Восстановить резервную копию? Текущие товары и история будут заменены данными из файла.'))return;
