@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const start = html.indexOf("function calc(){");
-const end = html.indexOf("const DEFAULT_VALUES", start);
+const end = html.indexOf("function updateTargetPrice(data){", start);
 assert.ok(start >= 0 && end > start, "production calc() function must be present");
 const source = html.slice(start, end);
 const targetStart = html.indexOf("function updateTargetPrice(data){");
