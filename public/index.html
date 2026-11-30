@@ -334,9 +334,10 @@ function calc(){
  return {market:el('market').value,price:p,cost:c,commission:raw.commission,logistics:l,marketplaceAcquiring:acq,marketplaceDelivery:delivery,ads:a,other:o,storage:s,packaging:pack,buyoutRate:raw.buyoutRate,returnCostPerNonBuyout:returnCost,manualReturns:manualRet,expectedReturns,returns:ret,tax:raw.tax,quantity:q,profit,margin,total:profit*q,expenses,expensesPerUnit:expenses,expensesTotal:expenses*q,breakeven:be,valid};
 }
 function resetExample(){
- for(const id of ids){
-  const field=el(id);
-  if(field)field.value='';
+  const example={market:'Wildberries',price:'2490',cost:'800',commission:'15',logistics:'250',marketplaceAcquiring:'0',marketplaceDelivery:'0',ads:'200',other:'140',storage:'0',packaging:'0',buyoutRate:'100',returnCostPerNonBuyout:'0',returns:'0',tax:'6',quantity:'1'};
+  for(const id of ids){const field=el(id);if(field)field.value=example[id]??''}
+  calc();
+  el('reset').blur();
  }
  calc();
  el('reset').blur();
@@ -452,6 +453,17 @@ const getWBWarehouses=data=>{
  const rows=data?.response?.data?.warehouseList||data?.data?.warehouseList||data?.warehouses||[];
  return Array.isArray(rows)?rows.filter(row=>row&&typeof row==='object'):[];
 };
+function hasUsableWBCommissionRows(rows){
+ return rows.some(row=>(row.subjectName||row.subjectID!==undefined||row.parentName)&&['paidStorageKgvp','kgvpMarketplace'].some(field=>{
+  const value=parseWBNumber(row[field]);return value!==null&&value>=0&&value<=100;
+ }));
+}
+function hasUsableWBWarehouseRows(rows){
+ const required=['boxDeliveryBase','boxDeliveryLiter','boxDeliveryCoefExpr','boxDeliveryMarketplaceBase','boxDeliveryMarketplaceLiter','boxDeliveryMarketplaceCoefExpr','boxStorageBase','boxStorageLiter','boxStorageCoefExpr'];
+ return rows.some(row=>row.warehouseName&&required.every(field=>{
+  const value=parseWBNumber(row[field]);return value!==null&&value>=0;
+ }));
+}
 function setWBStatus(message,isWarn=true){
  const node=el('wbTariffStatus');node.textContent=message;node.className='tariffStatus'+(isWarn?' warn':'');
 }
@@ -486,12 +498,12 @@ async function loadWBJson(inputId,kind){
   if(!data||typeof data!=='object')throw new Error('JSON должен содержать объект или массив.');
   if(kind==='commission'){
    const rows=getWBReport(data);
-   if(!rows.length||!rows.some(row=>row.subjectName||row.subjectID!==undefined||row.parentName))throw new Error('Не найден корректный массив report с категориями комиссий.');
+   if(!rows.length||!hasUsableWBCommissionRows(rows))throw new Error('Не найдены категории с корректными ставками paidStorageKgvp или kgvpMarketplace. Старые тарифы сохранены.');
    localStorage.setItem(WB_COMMISSION_KEY,JSON.stringify(data));
    wbCommissions=data;refreshWBCategories();
   }else{
    const rows=getWBWarehouses(data);
-   if(!rows.length||!rows.some(row=>row.warehouseName))throw new Error('Не найден корректный массив warehouseList со складами.');
+   if(!rows.length||!hasUsableWBWarehouseRows(rows))throw new Error('Не найден склад с полным набором числовых ставок доставки и хранения. Старые тарифы сохранены.');
    localStorage.setItem(WB_BOX_KEY,JSON.stringify(data));
    wbBoxRates=data;refreshWBWarehouses();
   }
