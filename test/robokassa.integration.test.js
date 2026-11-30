@@ -103,7 +103,7 @@ test("Robokassa payment signature, callback, replay and subscription lifecycle",
     assert.equal(String(paymentBefore.rows[0].user_id), paymentParams.Shp_user);
 
     const callbackParams = {
-      OutSum: paymentParams.OutSum,
+      OutSum: Number(paymentParams.OutSum).toFixed(6),
       InvId: paymentParams.InvId,
       Shp_user: paymentParams.Shp_user
     };
