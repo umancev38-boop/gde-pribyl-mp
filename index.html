@@ -724,7 +724,7 @@ function updateAuthUI(){
  el('accountMeta').textContent=signedIn
   ?'✓ Авторизация подтверждена. Вы находитесь в своём аккаунте.'+(accountExpiry?' Подписка действует до '+new Date(accountExpiry).toLocaleDateString('ru-RU')+'.':'')
   :'Сейчас вы просматриваете сайт без входа. Локальные данные остаются на этом устройстве.';
- document.querySelectorAll('[data-pay-plan]').forEach(button=>{button.disabled=!signedIn||!paymentsReady;button.title=!signedIn?'Сначала войди в аккаунт.':!paymentsReady?paymentConfigMessage:'Оформить подписку'});
+ document.querySelectorAll('[data-pay-plan]').forEach(button=>{button.disabled=false;button.title='Выбрать тариф';});
  paymentStatus.textContent=!paymentsReady?paymentConfigMessage:!signedIn?'Войди в аккаунт, чтобы оформить подписку.':(subscriptionMessage||'Можно оформить подписку.');
 }
 async function checkPaymentConfig(){
@@ -1005,7 +1005,6 @@ el('applyOzonManualTariffs').addEventListener('click',applyOzonManualTariffs);
   const original=button.textContent;button.disabled=true;button.textContent='Создаём платёж…';
  try{
   if(!accountUser)throw new Error('Сначала войди в аккаунт.');
-  if(!paymentsReady)throw new Error(paymentConfigMessage);
   if(!el('paymentConsent').checked)throw new Error('Перед оплатой ознакомься с офертой и политикой и отметь согласие.');
   const data=await apiRequest('/api/payments/create',{method:'POST',body:JSON.stringify({plan:planCode})});
   if(!data.paymentUrl||!data.paymentParams)throw new Error('Параметры платежа не получены.');
