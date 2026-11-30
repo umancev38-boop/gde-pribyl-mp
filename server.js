@@ -685,6 +685,17 @@ app.put("/api/account/data",rateLimit({ max: 20 }),requireUser,sameOrigin,async(
     if(!isWithinPlanLimits(plan.plan,products.length,history.length)) return res.status(403).json({error:"Лимит тарифа превышен.",plan:plan.plan,limits:plan.limits});
     if(Buffer.byteLength(JSON.stringify({products,history,deletedIds}),"utf8")>1800000) return res.status(413).json({error:"Размер данных превышает 1,8 МБ."});
     if([...products,...history].some(x=>!x||typeof x!=="object"||Array.isArray(x))) return res.status(400).json({error:"Некорректная запись данных."});
+    const recordIds=new Set();
+    for(const record of [...products,...history]) {
+      const id=record.id;
+      if(typeof id!=="string"||id.length<1||id.length>128||id.trim()!==id) {
+        return res.status(400).json({error:"Каждая запись должна иметь корректный ID длиной от 1 до 128 символов."});
+      }
+      if(recordIds.has(id)) {
+        return res.status(400).json({error:"Обнаружены записи с одинаковым ID. Данные не сохранены. Проверь локальные и облачные копии.",code:"DUPLICATE_RECORD_ID"});
+      }
+      recordIds.add(id);
+    }
     const client=await pool.connect();
     let activeProducts=products,activeHistory=history;
     let conflictVersion=null,versionConflict=false;
