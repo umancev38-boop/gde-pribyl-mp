@@ -1015,7 +1015,22 @@ el('applyOzonManualTariffs').addEventListener('click',applyOzonManualTariffs);
   document.body.appendChild(form);form.submit();
  }catch(error){paymentStatus.textContent=error.message;button.disabled=false;button.textContent=original}
 }
-document.querySelectorAll('[data-pay-plan]').forEach(button=>button.addEventListener('click',()=>startPayment(button.dataset.payPlan,button)));
+// Надёжный выбор тарифа: делегированный обработчик на документе
+// перехватывает нажатия в мобильных браузерах даже при перерисовке карточек.
+document.querySelectorAll('[data-pay-plan]').forEach(button=>{
+ button.disabled=false;
+ button.removeAttribute('aria-disabled');
+ button.style.pointerEvents='auto';
+});
+document.addEventListener('click',event=>{
+ const button=event.target instanceof Element?event.target.closest('[data-pay-plan]'):null;
+ if(!button)return;
+ event.preventDefault();
+ event.stopPropagation();
+ if(button.dataset.paymentBusy==='1')return;
+ button.dataset.paymentBusy='1';
+ startPayment(button.dataset.payPlan,button).finally(()=>{button.dataset.paymentBusy='0'});
+},true);
 const paymentReturn=new URLSearchParams(location.search).get('payment');
 if(paymentReturn==='failed')paymentStatus.textContent='Платёж не завершён. Подписка не активирована.';
 else if(paymentReturn==='return')paymentStatus.textContent='Проверяем подтверждение платежа от Robokassa…';
