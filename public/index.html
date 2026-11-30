@@ -357,13 +357,13 @@ function calc(){
  el('validation').textContent=valid?'Важно: предварительная модель. Расход на невыкуп распределяется на выкупленные продажи по формуле: стоимость одного невыкупа × (100% − процент выкупа) / процент выкупа. Предполагается, что каждый недовыкупленный заказ возвращается и указанная стоимость включает все расходы по нему. Не дублируй эти суммы в логистике и дополнительном резерве. Тарифы WB подставляются только после загрузки совместимого JSON-файла; тарифы Ozon вводятся вручную. Все ставки необходимо сверять с фактическими начислениями.':'Проверь данные: цена должна быть больше нуля; расходы не могут быть отрицательными; комиссия и налог должны быть от 0 до 100%, а вместе меньше 100%; процент выкупа должен быть больше 0 и не выше 100%; количество продаж должно быть целым числом не меньше 1.';
  return {market:el('market').value,price:p,cost:c,commission:raw.commission,logistics:l,marketplaceAcquiring:acq,marketplaceDelivery:delivery,ads:a,other:o,storage:s,packaging:pack,buyoutRate:raw.buyoutRate,returnCostPerNonBuyout:returnCost,manualReturns:manualRet,expectedReturns,returns:ret,tax:raw.tax,quantity:q,profit,margin,total:profit*q,expenses,expensesPerUnit:expenses,expensesTotal:expenses*q,breakeven:be,valid};
 }
-const DEFAULT_VALUES=Object.fromEntries(ids.map(id=>[id,el(id).tagName==='SELECT'?el(id).value:el(id).defaultValue]));
 function resetExample(){
+ // Полностью очищаем поля калькулятора, не восстанавливаем демонстрационные значения.
  for(const id of ids){
   const field=el(id);
-  if(field)field.value=DEFAULT_VALUES[id]??'';
+  if(field)field.value='';
  }
- el('targetMargin').value=el('targetMargin').defaultValue;
+ el('targetMargin').value='';
  calc();
  if(hasPlan('pro'))updateTargetPrice();
  el('reset').blur();
