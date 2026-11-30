@@ -869,8 +869,8 @@ async function settleConfirmedPayment(invoiceId, userId, amount) {
 }
 
 function validRobokassaFields(userId, invoiceId, amount) {
-  return /^\\d+$/.test(userId) && /^\\d+$/.test(invoiceId) &&
-    /^\\d+(?:\\.\\d{1,6})?$/.test(amount);
+  return /^\d+$/.test(userId) && /^\d+$/.test(invoiceId) &&
+    /^\d+(?:\.\d{1,6})?$/.test(amount);
 }
 function signedNotificationValid(params, secret) {
   const tail = sortedShp(params);
@@ -898,7 +898,7 @@ async function handleResult(req, res) {
       reason: !fieldsValid ? "invalid_fields" : "signature_mismatch",
       invoicePresent: Boolean(invoiceId),
       userFieldPresent: Boolean(userId),
-      amountFormatValid: /^\\d+(?:\\.\\d{1,6})?$/.test(amount),
+      amountFormatValid: /^\d+(?:\.\d{1,6})?$/.test(amount),
       signaturePresent: Boolean(signature),
       signatureLength: signature.length,
       hashAlgorithm: HASH_ALGORITHM
