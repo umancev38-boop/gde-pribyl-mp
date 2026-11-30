@@ -81,11 +81,11 @@ test("frontend account switching no longer depends on marketplace API credential
   assert.match(html, /setStorageScope\(accountUser\?\.id\?\?null\)/);
 });
 
-test("reset example button clears every numeric calculator field and recalculates results", () => {
+test("reset example button restores every calculator default and recalculates results", () => {
   assert.match(html, /<button id="reset"[^>]*type="button">Сбросить пример<\/button>/);
   const reset = html.slice(html.indexOf("function resetExample"), html.indexOf("function snapshot"));
   assert.doesNotMatch(reset, /if\(id==='market'\)continue/);
-  assert.match(reset, /field\.value=''/);
+  assert.match(reset, /field\.value=example\[id\]\?\?''/);
   assert.match(reset, /calc\(\)/);
   assert.match(reset, /addEventListener\('click',resetExample\)/);
   for (const id of ["price","cost","commission","logistics","marketplaceAcquiring","marketplaceDelivery","ads","other","storage","packaging","returns","buyoutRate","returnCostPerNonBuyout","tax","quantity"]) {
