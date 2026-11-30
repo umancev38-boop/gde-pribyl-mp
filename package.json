@@ -5,7 +5,7 @@
   "description": "Backend API for Где прибыль МП",
   "type": "module",
   "scripts": {
-    "start": "node --check server.js && node server.js",
+    "start": "node --check server.js && node --check scripts/restore-logical-backup.mjs && node server.js",
     "check": "node --check server.js && node --check scripts/restore-logical-backup.mjs",
     "test": "node --test"
   },
