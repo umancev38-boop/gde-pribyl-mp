@@ -93,3 +93,52 @@ test("reset example button restores calculator defaults and recalculates results
     assert.match(html, new RegExp('id="'+id+'" type="number"'));
   }
 });
+
+
+test("corrupt local storage is reported and never overwritten by ordinary saves", async () => {
+  const start = html.indexOf("const corruptedStores=new Set()");
+  const end = html.indexOf("const el=id=>", start);
+  assert.ok(start >= 0 && end > start, "safe storage helpers must exist");
+  const source = html.slice(start, end);
+  const vm = await import("node:vm");
+  const values = new Map([
+    ["products", "{broken"],
+    ["history", JSON.stringify([{ id: "ok" }])],
+    ["deleted", JSON.stringify(["id-1"])]
+  ]);
+  const status = { textContent: "" };
+  const context = {
+    DELETED_KEY: "deleted",
+    localStorage: {
+      getItem: key => values.has(key) ? values.get(key) : null,
+      setItem: (key, value) => values.set(key, value)
+    },
+    document: { getElementById: id => id === "backupStatus" ? status : null },
+    alert: () => {}
+  };
+  vm.runInNewContext(source + "\nthis.readStore=readStore;this.writeStore=writeStore;this.corruptedStores=corruptedStores;", context);
+  assert.deepEqual(Array.from(context.readStore("products")), []);
+  assert.equal(context.corruptedStores.has("products"), true);
+  assert.match(status.textContent, /повреждённое локальное хранилище/);
+  assert.equal(context.writeStore("products", [{ id: "new" }]), false);
+  assert.equal(values.get("products"), "{broken");
+  assert.equal(context.writeStore("history", [{ id: "updated" }]), true);
+  assert.deepEqual(JSON.parse(values.get("history")), [{ id: "updated" }]);
+  assert.deepEqual(Array.from(context.readStore("deleted")), ["id-1"]);
+  assert.equal(context.writeStore("deleted", ["id-1", "id-2"]), true);
+  assert.equal(context.writeStore("products", {}), false);
+});
+
+test("successful backup restore clears corrupt-store guards only after all writes succeed", () => {
+  const restore = html.slice(html.indexOf("el('importData').addEventListener"), html.indexOf("function mergeUnique"));
+  const writes = [
+    restore.indexOf("localStorage.setItem(PRODUCT_KEY,JSON.stringify(migratedProducts))"),
+    restore.indexOf("localStorage.setItem(HISTORY_KEY,JSON.stringify(migratedHistory))"),
+    restore.indexOf("localStorage.setItem(DELETED_KEY,JSON.stringify(importedDeletedIds))")
+  ];
+  assert.ok(writes.every(index => index >= 0));
+  const clear = restore.indexOf("corruptedStores.delete(PRODUCT_KEY)");
+  assert.ok(clear > Math.max(...writes), "corruption guards clear only after all restore writes");
+  assert.ok(restore.includes("corruptedStores.delete(HISTORY_KEY)"));
+  assert.ok(restore.includes("corruptedStores.delete(DELETED_KEY)"));
+});

@@ -312,8 +312,32 @@ let currentPlan='free';
 const PLAN_LIMITS={free:{products:5,history:20},pro:{products:200,history:1000},business:{products:5000,history:10000}};
 const PLAN_RANK={free:0,pro:1,business:2};
 const hasPlan=plan=>PLAN_RANK[currentPlan]>=PLAN_RANK[plan];
-const readStore=key=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch(e){return []}};
-const writeStore=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){alert('Не удалось сохранить данные. Проверь свободное место и настройки браузера.');return false}};
+const corruptedStores=new Set();
+const reportCorruptStore=()=>{
+ const status=document.getElementById('backupStatus');
+ if(status)status.textContent='Обнаружено повреждённое локальное хранилище. Данные не перезаписываются. Восстанови их из корректной резервной копии.';
+};
+const validStoreArray=(key,value)=>{
+ if(!Array.isArray(value))return false;
+ if(key===DELETED_KEY)return value.every(id=>typeof id==='string'&&id.length>0&&id.length<=128);
+ return value.every(item=>item&&typeof item==='object'&&!Array.isArray(item));
+};
+const readStore=key=>{
+ try{
+  const raw=localStorage.getItem(key);
+  if(raw===null)return [];
+  const parsed=JSON.parse(raw);
+  if(!validStoreArray(key,parsed))throw new Error('Invalid local data structure');
+  return parsed;
+ }catch(e){
+  corruptedStores.add(key);reportCorruptStore();return [];
+ }
+};
+const writeStore=(key,value)=>{
+ if(corruptedStores.has(key)){reportCorruptStore();return false}
+ if(!validStoreArray(key,value)){reportCorruptStore();return false}
+ try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){alert('Не удалось сохранить данные. Проверь свободное место и настройки браузера.');return false}
+};
 const el=id=>document.getElementById(id);
 const num=id=>Math.max(0,Number(el(id).value)||0);
 const money=n=>n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
@@ -417,6 +441,7 @@ el('importData').addEventListener('change',async event=>{
    try{previousDeleted===null?localStorage.removeItem(DELETED_KEY):localStorage.setItem(DELETED_KEY,previousDeleted)}catch{}
    throw new Error('Не удалось полностью восстановить данные. Предыдущие записи сохранены, если браузер разрешил откат.');
   }
+  corruptedStores.delete(PRODUCT_KEY);corruptedStores.delete(HISTORY_KEY);corruptedStores.delete(DELETED_KEY);
   renderRecords();renderBusinessDashboard();
   el('backupStatus').textContent='Данные успешно восстановлены. Для аккаунта нажми «Синхронизировать данные», чтобы отправить копию в облако.';
  }catch(err){el('backupStatus').textContent='Ошибка: '+err.message;}
