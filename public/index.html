@@ -895,7 +895,10 @@ function mergeUnique(localRows,cloudRows){
  const map=new Map();
  [...cloudRows,...localRows].forEach(item=>{
   const key=item&&typeof item.id==='string'?'id:'+item.id:'legacy:'+stableSerialize(item);
-  if(!map.has(key))map.set(key,item);
+  if(!map.has(key)){map.set(key,item);return}
+  if(stableSerialize(map.get(key))!==stableSerialize(item)){
+   throw new Error('Конфликт синхронизации: запись с одинаковым ID отличается на устройствах. Облачные и локальные данные не перезаписаны. Сохрани резервные копии обоих устройств и обратись в поддержку.');
+  }
  });
  return [...map.values()];
 }
