@@ -98,7 +98,7 @@ test("reset example button clears calculator fields and recalculates results", (
   assert.match(reset, /field\.value=''/);
   assert.match(reset, /el\('targetMargin'\)\.value=''/);
   assert.match(reset, /calc\(\)/);
-  assert.match(reset, /addEventListener\('click',resetExample\)/);
+  assert.match(html, /addEventListener\('click',resetExample\)/);
 });
 
 
