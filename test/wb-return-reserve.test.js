@@ -26,3 +26,12 @@ test("WB tariff coefficients are retained but not multiplied twice", () => {
   assert.ok(!html.includes("const logistics=(deliveryBase+extraLiters*deliveryLiter)*deliveryCoef/100;"));
   assert.ok(!html.includes("const storage=(storageBase+extraLiters*storageLiter)*storageCoef/100*storageDays;"));
 });
+
+
+test("WB commission fields are mapped to the correct sales schemes", () => {
+  assert.match(html, /const commissionField=scheme==='fbo'\?'paidStorageKgvp':'kgvpMarketplace';/);
+  assert.match(html, /const commission=parseWBNumber\(chosen\[commissionField\]\);/);
+  assert.match(html, /корректная комиссия '\+commissionField/);
+  assert.doesNotMatch(html, /scheme==='fbo'\?chosen\.kgvpMarketplace:chosen\.kgvpSupplier/);
+  assert.doesNotMatch(html, /scheme==='fbo'\?chosen\.paidStorageKgvp:chosen\.kgvpSupplier/);
+});
