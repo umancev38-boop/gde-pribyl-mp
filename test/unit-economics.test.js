@@ -14,9 +14,11 @@ assert.ok(targetStart >= 0 && targetEnd > targetStart, "production target-price 
 const targetSource = html.slice(targetStart, targetEnd);
 const inputHandlerStart = html.indexOf("function handleCalculatorInput(){");
 const inputBindingText = "ids.forEach(id=>el(id).addEventListener('input',handleCalculatorInput));";
+const marginBindingText = "el('targetMargin').addEventListener('input',()=>updateTargetPrice(calc()));";
 const inputBindingStart = html.indexOf(inputBindingText, inputHandlerStart);
 assert.ok(inputHandlerStart >= 0 && inputBindingStart > inputHandlerStart,
   "production calculator input handler must be present");
+assert.ok(html.includes(marginBindingText), "target margin input must trigger a fresh target-price calculation");
 const inputHandlerSource = html.slice(inputHandlerStart, inputBindingStart);
 
 function runTargetPrice(overrides = {}) {
@@ -24,6 +26,7 @@ function runTargetPrice(overrides = {}) {
   elements.targetMargin = { value: String(overrides.targetMargin ?? "20"), textContent: "", className: "" };
   elements.targetPriceResult = { value: "", textContent: "", className: "" };
   elements.targetPriceHint = { value: "", textContent: "", className: "" };
+  elements.targetMargin.addEventListener = (event, callback) => { elements.targetMargin.onInput = callback; };
   for (const id of ids) elements[id].addEventListener = (event, callback) => { elements[id].onInput = callback; };
   const context = {
     ids,
@@ -32,7 +35,7 @@ function runTargetPrice(overrides = {}) {
     show: n => Number.isFinite(n) ? Number(n).toFixed(2) + " ₽" : "—",
     hasPlan: () => true
   };
-  vm.runInNewContext(source + "\n" + targetSource + "\n" + inputHandlerSource + "\n" + inputBindingText + "\nupdateTargetPrice();", context);
+  vm.runInNewContext(source + "\n" + targetSource + "\n" + inputHandlerSource + "\n" + inputBindingText + "\n" + marginBindingText + "\nupdateTargetPrice();", context);
   return elements;
 }
 
@@ -141,6 +144,25 @@ test("target price recalculates when a cost input changes", () => {
   assert.ok(after > before, "target price must rise after increasing product cost");
   assert.ok(Math.abs(after - expected) < 0.01,
     "target price must recalculate from the changed calculator inputs");
+});
+
+
+test("target price recalculates when the target margin changes", () => {
+  const elements = runTargetPrice();
+  const before = Number(elements.targetPriceResult.textContent.replace(" ₽", ""));
+  elements.targetMargin.value = "30";
+  elements.targetMargin.onInput();
+  const after = Number(elements.targetPriceResult.textContent.replace(" ₽", ""));
+  const expected = (800 + 250 + 200 + 140) / (1 - 0.15 - 0.06 - 0.30);
+  assert.ok(after > before, "target price must rise when the requested margin rises");
+  assert.ok(Math.abs(after - expected) < 0.01,
+    "target price must recalculate using the newly selected margin");
+});
+
+test("loading saved product and history recalculates target price", () => {
+  const loadAction = "calc();if(hasPlan('pro'))updateTargetPrice();window.scrollTo({top:0,behavior:'smooth'})";
+  assert.equal((html.split(loadAction).length - 1), 2,
+    "both saved product and history load actions must refresh target price");
 });
 
 test("target price refuses impossible margin after commission and tax", () => {
