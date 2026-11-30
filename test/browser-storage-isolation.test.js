@@ -139,6 +139,6 @@ test("successful backup restore clears corrupt-store guards only after all write
   assert.ok(writes.every(index => index >= 0));
   const clear = restore.indexOf("corruptedStores.delete(PRODUCT_KEY)");
   assert.ok(clear > Math.max(...writes), "corruption guards clear only after all restore writes");
-  assert.match(restore, /corruptedStores.delete(HISTORY_KEY)/);
-  assert.match(restore, /corruptedStores.delete(DELETED_KEY)/);
+  assert.ok(restore.includes("corruptedStores.delete(HISTORY_KEY)"));
+  assert.ok(restore.includes("corruptedStores.delete(DELETED_KEY)"));
 });
