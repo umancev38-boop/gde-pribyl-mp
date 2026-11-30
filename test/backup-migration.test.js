@@ -24,7 +24,7 @@ test("copied calculation exposes buyout and return assumptions separately", () =
   assert.match(html, /Дополнительный резерв возвратов и брака: \$\{money\(x\.manualReturns\)\}/);
 });
 
-test("reset action clearly communicates that all calculator fields are cleared", () => {
+test("reset action restores the documented calculator example", () => {
   assert.match(html, /id="reset"[^>]*>Сбросить пример</);
-  assert.match(html, /function resetExample\(\)[\s\S]*?field\.value=''/);
+  assert.match(html, /function resetExample\(\)[\s\S]*?const example=\{market:'Wildberries',price:'2490'/);
 });
