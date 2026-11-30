@@ -15,3 +15,12 @@ test("calculator describes profit as an estimate based on entered data", () => {
   assert.match(html, /расчётную прибыль с одной продажи и маржинальность по введённым данным/);
   assert.doesNotMatch(html, /Калькулятор покажет точную прибыль с одной продажи/);
 });
+
+
+test("WB delivery and storage apply the corresponding warehouse coefficients", () => {
+  assert.match(html, /const deliveryCoef=parseWBNumber\(scheme===\x27fbo\x27\?warehouse\.boxDeliveryCoefExpr:warehouse\.boxDeliveryMarketplaceCoefExpr\);/);
+  assert.match(html, /const storageBase=parseWBNumber\(warehouse\.boxStorageBase\),storageLiter=parseWBNumber\(warehouse\.boxStorageLiter\),storageCoef=parseWBNumber\(warehouse\.boxStorageCoefExpr\);/);
+  assert.match(html, /logistics=\(deliveryBase\+extraLiters\*deliveryLiter\)\*deliveryCoef\/100/);
+  assert.match(html, /storage=\(storageBase\+extraLiters\*storageLiter\)\*storageCoef\/100\*storageDays/);
+  assert.match(html, /Применены коэффициенты WB: доставка/);
+});
