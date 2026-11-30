@@ -7,7 +7,6 @@ import { Readable } from "node:stream";
 import { createGzip } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 import { PLAN_ENTITLEMENTS, normalizePlanCode, isWithinPlanLimits } from "./lib/entitlements.js";
-import { MarketplaceApiError, parseEncryptionKey, encryptCredentials, decryptCredentials, normalizeMarketplaceCredentials, fetchMarketplaceSnapshot } from "./lib/marketplaces.js";
 
 const { Pool } = pg;
 const app = express();
@@ -239,18 +238,6 @@ async function initDb() {
       user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       version BIGINT NOT NULL DEFAULT 0,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-    CREATE TABLE IF NOT EXISTS marketplace_integrations (
-      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      marketplace TEXT NOT NULL CHECK (marketplace IN ('wildberries','ozon')),
-      encrypted_credentials TEXT NOT NULL,
-      nonce TEXT NOT NULL,
-      auth_tag TEXT NOT NULL,
-      snapshot JSONB,
-      last_synced_at TIMESTAMPTZ,
-      last_error TEXT,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      PRIMARY KEY (user_id, marketplace)
     );
     CREATE TABLE IF NOT EXISTS payments (
       id BIGSERIAL PRIMARY KEY,
@@ -629,12 +616,11 @@ app.get("/api/admin/overview",rateLimit({ max: 10, windowMs: 60000 }),requireUse
   const isOwner = Boolean(OWNER_PHONE && normalizePhone(req.user.phone) === OWNER_PHONE);
   if (!isOwner) return res.status(403).json({error:"Недостаточно прав."});
   try {
-    const [users,payments,subscriptions,planCounts,integrations] = await Promise.all([
+    const [users,payments,subscriptions,planCounts] = await Promise.all([
       pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE created_at>=NOW()-INTERVAL '30 days')::int AS new_last_30_days FROM users"),
       pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status='paid')::int AS paid, COUNT(*) FILTER (WHERE status='pending')::int AS pending, COALESCE(SUM(amount) FILTER (WHERE status='paid'),0)::numeric(14,2)::text AS revenue FROM payments"),
       pool.query("SELECT COUNT(*)::int AS active FROM subscriptions WHERE expires_at>NOW()"),
-      pool.query("SELECT plan_code,COUNT(*)::int AS active FROM subscriptions WHERE expires_at>NOW() GROUP BY plan_code ORDER BY plan_code"),
-      pool.query("SELECT COUNT(*)::int AS total FROM marketplace_integrations")
+      pool.query("SELECT plan_code,COUNT(*)::int AS active FROM subscriptions WHERE expires_at>NOW() GROUP BY plan_code ORDER BY plan_code")
     ]);
     res.setHeader("Cache-Control","no-store, private");
     return res.json({
@@ -642,8 +628,7 @@ app.get("/api/admin/overview",rateLimit({ max: 10, windowMs: 60000 }),requireUse
       users:{total:users.rows[0].total,newLast30Days:users.rows[0].new_last_30_days},
       payments:{total:payments.rows[0].total,paid:payments.rows[0].paid,pending:payments.rows[0].pending,revenue:payments.rows[0].revenue},
       activeSubscriptions:subscriptions.rows[0].active,
-      subscriptionsByPlan:Object.fromEntries(planCounts.rows.map(row=>[row.plan_code,row.active])),
-      marketplaceIntegrations:integrations.rows[0].total
+      subscriptionsByPlan:Object.fromEntries(planCounts.rows.map(row=>[row.plan_code,row.active]))
     });
   } catch(error) {
     console.error("Owner overview failed:",error.message);
@@ -737,131 +722,6 @@ app.put("/api/account/data",rateLimit({ max: 20 }),requireUser,sameOrigin,async(
 });
 
 
-const MARKETPLACE_NAMES = Object.freeze({ wildberries: "Wildberries", ozon: "Ozon" });
-function requirePaidMarketplacePlan(req, res, next) {
-  accountPlan(req.user.id).then(plan => {
-    if (plan.plan !== "pro" && plan.plan !== "business") {
-      return res.status(403).json({ error: "Подключение маркетплейсов доступно в PRO и BUSINESS.", plan: plan.plan });
-    }
-    next();
-  }).catch(error => {
-    console.error("Marketplace plan lookup failed:", error.message);
-    res.status(500).json({ error: "Не удалось проверить тариф аккаунта." });
-  });
-}
-function marketplaceParam(req, res, next) {
-  if (!Object.hasOwn(MARKETPLACE_NAMES, req.params.marketplace)) {
-    return res.status(404).json({ error: "Неизвестный маркетплейс." });
-  }
-  next();
-}
-function marketplaceError(res, error) {
-  if (error instanceof MarketplaceApiError) return res.status(error.status).json({ error: error.message });
-  if (error?.message?.includes("MARKETPLACE_ENCRYPTION_KEY")) {
-    return res.status(503).json({ error: "Защищённое хранилище ключей ещё не настроено на сервере." });
-  }
-  console.error("Marketplace integration failed:", error?.message || "unknown error");
-  return res.status(502).json({ error: "Не удалось выполнить запрос к маркетплейсу. Проверь подключение и повтори позже." });
-}
-async function loadMarketplaceCredentials(userId, marketplace) {
-  const found = await pool.query(
-    "SELECT encrypted_credentials, nonce, auth_tag FROM marketplace_integrations WHERE user_id=$1 AND marketplace=$2",
-    [userId, marketplace]
-  );
-  if (!found.rowCount) return null;
-  const row = found.rows[0];
-  return {
-    credentials: decryptCredentials({ ciphertext: row.encrypted_credentials, nonce: row.nonce, authTag: row.auth_tag }, parseEncryptionKey()),
-    encryptedCredentials: row.encrypted_credentials,
-    nonce: row.nonce,
-    authTag: row.auth_tag
-  };
-}
-async function syncMarketplace(userId, marketplace, credentialRecord) {
-  const snapshot = await fetchMarketplaceSnapshot(marketplace, credentialRecord.credentials);
-  const updated = await pool.query(
-    "UPDATE marketplace_integrations SET snapshot=$4::jsonb,last_synced_at=NOW(),last_error=NULL,updated_at=NOW() WHERE user_id=$1 AND marketplace=$2 AND encrypted_credentials=$3 AND nonce=$5 AND auth_tag=$6",
-    [userId, marketplace, credentialRecord.encryptedCredentials, JSON.stringify(snapshot), credentialRecord.nonce, credentialRecord.authTag]
-  );
-  if (!updated.rowCount) {
-    throw new MarketplaceApiError("Ключи маркетплейса изменились во время обновления. Повтори синхронизацию.", 409);
-  }
-  return snapshot;
-}
-
-app.get("/api/marketplaces", rateLimit({ max: 60 }), requireUser, requirePaidMarketplacePlan, async (req, res) => {
-  try {
-    const found = await pool.query(
-      "SELECT marketplace,last_synced_at,last_error,snapshot,updated_at FROM marketplace_integrations WHERE user_id=$1 ORDER BY marketplace",
-      [req.user.id]
-    );
-    const connections = Object.fromEntries(found.rows.map(row => [row.marketplace, {
-      connected: true,
-      lastSyncedAt: row.last_synced_at,
-      lastError: row.last_error,
-      updatedAt: row.updated_at,
-      snapshot: row.snapshot
-    }]));
-    res.setHeader("Cache-Control", "no-store, private");
-    res.json({ connections });
-  } catch (error) {
-    console.error("Marketplace connections read failed:", error.message);
-    res.status(500).json({ error: "Не удалось получить состояние подключений." });
-  }
-});
-
-app.put("/api/marketplaces/:marketplace/credentials", rateLimit({ max: 5 }), requireUser, sameOrigin, requirePaidMarketplacePlan, marketplaceParam, async (req, res) => {
-  const marketplace = req.params.marketplace;
-  try {
-    const key = parseEncryptionKey();
-    const credentials = normalizeMarketplaceCredentials(marketplace, req.body);
-    const snapshot = await fetchMarketplaceSnapshot(marketplace, credentials);
-    const encrypted = encryptCredentials(credentials, key);
-    await pool.query(
-      `INSERT INTO marketplace_integrations(user_id,marketplace,encrypted_credentials,nonce,auth_tag,snapshot,last_synced_at,last_error,updated_at)
-       VALUES($1,$2,$3,$4,$5,$6::jsonb,NOW(),NULL,NOW())
-       ON CONFLICT(user_id,marketplace) DO UPDATE SET
-         encrypted_credentials=EXCLUDED.encrypted_credentials,nonce=EXCLUDED.nonce,auth_tag=EXCLUDED.auth_tag,
-         snapshot=EXCLUDED.snapshot,last_synced_at=NOW(),last_error=NULL,updated_at=NOW()`,
-      [req.user.id, marketplace, encrypted.ciphertext, encrypted.nonce, encrypted.authTag, JSON.stringify(snapshot)]
-    );
-    res.setHeader("Cache-Control", "no-store, private");
-    res.json({ connected: true, marketplace, snapshot });
-  } catch (error) {
-    return marketplaceError(res, error);
-  }
-});
-
-app.post("/api/marketplaces/:marketplace/refresh", rateLimit({ max: 5 }), requireUser, sameOrigin, requirePaidMarketplacePlan, marketplaceParam, async (req, res) => {
-  const marketplace = req.params.marketplace;
-  let credentialRecord = null;
-  try {
-    credentialRecord = await loadMarketplaceCredentials(req.user.id, marketplace);
-    if (!credentialRecord) return res.status(404).json({ error: "Этот маркетплейс ещё не подключён." });
-    const snapshot = await syncMarketplace(req.user.id, marketplace, credentialRecord);
-    res.setHeader("Cache-Control", "no-store, private");
-    res.json({ connected: true, marketplace, snapshot });
-  } catch (error) {
-    if (error instanceof MarketplaceApiError && credentialRecord) {
-      await pool.query(
-        "UPDATE marketplace_integrations SET last_error=$6,updated_at=NOW() WHERE user_id=$1 AND marketplace=$2 AND encrypted_credentials=$3 AND nonce=$4 AND auth_tag=$5",
-        [req.user.id, marketplace, credentialRecord.encryptedCredentials, credentialRecord.nonce, credentialRecord.authTag, error.message]
-      ).catch(() => {});
-    }
-    return marketplaceError(res, error);
-  }
-});
-
-app.delete("/api/marketplaces/:marketplace", rateLimit({ max: 5 }), requireUser, sameOrigin, requirePaidMarketplacePlan, marketplaceParam, async (req, res) => {
-  try {
-    await pool.query("DELETE FROM marketplace_integrations WHERE user_id=$1 AND marketplace=$2", [req.user.id, req.params.marketplace]);
-    res.json({ disconnected: true, marketplace: req.params.marketplace });
-  } catch (error) {
-    console.error("Marketplace disconnect failed:", error.message);
-    res.status(500).json({ error: "Не удалось отключить маркетплейс." });
-  }
-});
-
 app.get("/", (_req, res) => res.sendFile(path.join(ROOT_DIR, "index.html")));
 app.get("/legal.html", (_req, res) => res.sendFile(path.join(ROOT_DIR, "legal.html")));
 
@@ -872,7 +732,7 @@ app.get("/health", async (_req, res) => {
   res.setHeader("Cache-Control","no-store");
   res.status(healthy?200:503).json({
     ok: healthy, version: "1.0.0", accountsConfigured: Boolean(pool), serverSideQuotas: true,
-    paymentsConfigured: configReady(), smsConfigured: false, passwordAuthConfigured: true, recoveryCodesConfigured: true, databaseConfigured: Boolean(pool), databaseHealthy, marketplaceEncryptionConfigured: Boolean(process.env.MARKETPLACE_ENCRYPTION_KEY),
+    paymentsConfigured: configReady(), smsConfigured: false, passwordAuthConfigured: true, recoveryCodesConfigured: true, databaseConfigured: Boolean(pool), databaseHealthy,
     merchantConfigured: Boolean(MERCHANT_LOGIN), passwordsConfigured: Boolean(PASSWORD_1 && PASSWORD_2),
     plansConfigured: Object.keys(plans).length > 0, testMode: TEST_MODE, entitlements: PLAN_ENTITLEMENTS,
     planSummary: Object.fromEntries(Object.entries(plans).map(([code, plan]) => [code, { amount: Number(plan.amount), days: Number(plan.days), label: String(plan.label || code) }]))
