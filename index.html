@@ -919,16 +919,30 @@ async function syncAccount(){
   let products,history,saved,deletedIds;
   for(let attempt=0;attempt<3;attempt++){
    ensureCurrentAccount();
-   deletedIds=[...new Set([...readStore(DELETED_KEY),...(cloud.deletedIds||[])])];
+   const localProducts=ensureRecordIds(PRODUCT_KEY);
+   const localHistory=ensureRecordIds(HISTORY_KEY);
+   const localDeletedIds=readStore(DELETED_KEY);
+   deletedIds=[...new Set([...localDeletedIds,...(cloud.deletedIds||[])])];
    const deletedSet=new Set(deletedIds);
-   products=mergeUnique(ensureRecordIds(PRODUCT_KEY),cloud.products||[]).filter(item=>!deletedSet.has(item.id));
-   history=mergeUnique(ensureRecordIds(HISTORY_KEY),cloud.history||[]).filter(item=>!deletedSet.has(item.id));
+   products=mergeUnique(localProducts,cloud.products||[]).filter(item=>!deletedSet.has(item.id));
+   history=mergeUnique(localHistory,cloud.history||[]).filter(item=>!deletedSet.has(item.id));
    if(products.length>accountLimits.products||history.length>accountLimits.history){
     throw new Error('После объединения получится '+products.length+' товаров и '+history.length+' расчётов. Лимиты тарифа: '+accountLimits.products+' и '+accountLimits.history+'. Данные не изменены.');
    }
    try{
     saved=await apiRequest('/api/account/data',{method:'PUT',body:JSON.stringify({products,history,deletedIds,expectedVersion:cloud.version})});
     ensureCurrentAccount();
+    const localChanged=
+     stableSerialize(ensureRecordIds(PRODUCT_KEY))!==stableSerialize(localProducts)||
+     stableSerialize(ensureRecordIds(HISTORY_KEY))!==stableSerialize(localHistory)||
+     stableSerialize(readStore(DELETED_KEY))!==stableSerialize(localDeletedIds);
+    if(localChanged){
+     if(attempt===2)throw new Error('Локальные данные менялись во время синхронизации. Облако сохранено, локальные изменения не перезаписаны. Повтори синхронизацию.');
+     cloud=await apiRequest('/api/account/data');
+     ensureCurrentAccount();
+     saved=null;
+     continue;
+    }
     break;
    }catch(error){
     if(error.status!==409||attempt===2)throw error;
