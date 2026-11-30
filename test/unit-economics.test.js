@@ -12,12 +12,19 @@ const targetStart = html.indexOf("function updateTargetPrice(){");
 const targetEnd = html.indexOf("function renderBusinessDashboard", targetStart);
 assert.ok(targetStart >= 0 && targetEnd > targetStart, "production target-price function must be present");
 const targetSource = html.slice(targetStart, targetEnd);
+const inputHandlerStart = html.indexOf("function handleCalculatorInput(){");
+const inputBindingText = "ids.forEach(id=>el(id).addEventListener('input',handleCalculatorInput));";
+const inputBindingStart = html.indexOf(inputBindingText, inputHandlerStart);
+assert.ok(inputHandlerStart >= 0 && inputBindingStart > inputHandlerStart,
+  "production calculator input handler must be present");
+const inputHandlerSource = html.slice(inputHandlerStart, inputBindingStart);
 
 function runTargetPrice(overrides = {}) {
   const { elements } = runCalc(overrides);
   elements.targetMargin = { value: String(overrides.targetMargin ?? "20"), textContent: "", className: "" };
   elements.targetPriceResult = { value: "", textContent: "", className: "" };
   elements.targetPriceHint = { value: "", textContent: "", className: "" };
+  for (const id of ids) elements[id].addEventListener = (event, callback) => { elements[id].onInput = callback; };
   const context = {
     ids,
     el: id => elements[id] || (elements[id] = { value: "", textContent: "", className: "" }),
@@ -25,7 +32,7 @@ function runTargetPrice(overrides = {}) {
     show: n => Number.isFinite(n) ? Number(n).toFixed(2) + " ₽" : "—",
     hasPlan: () => true
   };
-  vm.runInNewContext(source + "\n" + targetSource + "\nupdateTargetPrice();", context);
+  vm.runInNewContext(source + "\n" + targetSource + "\n" + inputHandlerSource + "\n" + inputBindingText + "\nupdateTargetPrice();", context);
   return elements;
 }
 
@@ -122,6 +129,18 @@ test("target price includes expected non-buyout expenses", () => {
   const elements = runTargetPrice({ buyoutRate: "80", returnCostPerNonBuyout: "100" });
   const expected = (800 + 250 + 200 + 140 + 25) / (1 - 0.15 - 0.06 - 0.20);
   assert.ok(Math.abs(Number(elements.targetPriceResult.textContent.replace(" ₽", "")) - expected) < 0.01);
+});
+
+test("target price recalculates when a cost input changes", () => {
+  const elements = runTargetPrice({ buyoutRate: "80", returnCostPerNonBuyout: "100" });
+  const before = Number(elements.targetPriceResult.textContent.replace(" ₽", ""));
+  elements.cost.value = "1000";
+  elements.cost.onInput();
+  const after = Number(elements.targetPriceResult.textContent.replace(" ₽", ""));
+  const expected = (1000 + 250 + 200 + 140 + 25) / (1 - 0.15 - 0.06 - 0.20);
+  assert.ok(after > before, "target price must rise after increasing product cost");
+  assert.ok(Math.abs(after - expected) < 0.01,
+    "target price must recalculate from the changed calculator inputs");
 });
 
 test("target price refuses impossible margin after commission and tax", () => {
