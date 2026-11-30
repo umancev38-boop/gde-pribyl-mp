@@ -582,18 +582,25 @@ app.get("/api/internal/backup/export/:token", async (req,res)=>{
         const dbInfo=await client.query("SELECT current_database() AS database_name,current_setting('server_version') AS postgres_version");
         const tables=await client.query("SELECT c.oid::text AS oid,c.relname AS table_name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p') ORDER BY c.relname");
         const sequences=await client.query("SELECT schemaname,sequencename,data_type,start_value,min_value,max_value,increment_by,cycle,cache_size,last_value FROM pg_sequences WHERE schemaname='public' ORDER BY sequencename");
-        yield JSON.stringify({type:"manifest",format:"gde-pribyl-mp-logical-backup",version:1,exportedAt,database:dbInfo.rows[0],tableCount:tables.rowCount,sequenceCount:sequences.rowCount})+"\n";
+        const backupHmac=crypto.createHmac("sha256",expected);
+        const emitRecord=(record)=>{
+          const line=JSON.stringify(record)+"\n";
+          backupHmac.update(line);
+          return line;
+        };
+        yield emitRecord({type:"manifest",format:"gde-pribyl-mp-logical-backup",version:1,exportedAt,database:dbInfo.rows[0],tableCount:tables.rowCount,sequenceCount:sequences.rowCount});
         for(const table of tables.rows) {
           const columns=await client.query("SELECT a.attname AS name,format_type(a.atttypid,a.atttypmod) AS data_type,a.attnotnull AS not_null,pg_get_expr(ad.adbin,ad.adrelid) AS column_default,a.attidentity AS identity_generation,a.attgenerated AS generated FROM pg_attribute a LEFT JOIN pg_attrdef ad ON ad.adrelid=a.attrelid AND ad.adnum=a.attnum WHERE a.attrelid=$1::oid AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum",[table.oid]);
           const constraints=await client.query("SELECT conname AS name,contype AS type,pg_get_constraintdef(oid,true) AS definition FROM pg_constraint WHERE conrelid=$1::oid ORDER BY conname",[table.oid]);
           const indexes=await client.query("SELECT i.indexname AS name,i.indexdef AS definition FROM pg_indexes i WHERE i.schemaname='public' AND i.tablename=$1 AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid=$2::oid AND c.conname=i.indexname) ORDER BY i.indexname",[table.table_name,table.oid]);
           const rows=await client.query("SELECT COUNT(*)::text AS row_count,COALESCE(json_agg(to_jsonb(t))::text,'[]') AS rows FROM "+quoteBackupIdentifier(table.table_name)+" t");
-          yield '{"type":"table","name":'+JSON.stringify(table.table_name)+',"columns":'+JSON.stringify(columns.rows)+',"constraints":'+JSON.stringify(constraints.rows)+',"indexes":'+JSON.stringify(indexes.rows)+',"rowCount":'+rows.rows[0].row_count+',"rows":'+rows.rows[0].rows+"}\n";
+          yield emitRecord({type:"table",name:table.table_name,columns:columns.rows,constraints:constraints.rows,indexes:indexes.rows,rowCount:Number(rows.rows[0].row_count),rows:JSON.parse(rows.rows[0].rows)});
         }
-        yield JSON.stringify({type:"sequences",items:sequences.rows})+"\n";
+        yield emitRecord({type:"sequences",items:sequences.rows});
+        const signature=backupHmac.digest("hex");
         await client.query("COMMIT");
         transactionOpen=false;
-        yield JSON.stringify({type:"complete",exportedAt,tableCount:tables.rowCount})+"\n";
+        yield JSON.stringify({type:"complete",exportedAt,tableCount:tables.rowCount,hmac:signature})+"\n";
       } catch(error) {
         if(transactionOpen) await client.query("ROLLBACK").catch(()=>{});
         throw error;
