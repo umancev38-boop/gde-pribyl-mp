@@ -8,6 +8,25 @@ const start = html.indexOf("function calc(){");
 const end = html.indexOf("const DEFAULT_VALUES", start);
 assert.ok(start >= 0 && end > start, "production calc() function must be present");
 const source = html.slice(start, end);
+const targetStart = html.indexOf("function updateTargetPrice(){");
+const targetEnd = html.indexOf("function renderBusinessDashboard", targetStart);
+assert.ok(targetStart >= 0 && targetEnd > targetStart, "production target-price function must be present");
+const targetSource = html.slice(targetStart, targetEnd);
+
+function runTargetPrice(overrides = {}) {
+  const { elements } = runCalc(overrides);
+  elements.targetMargin = { value: "20", textContent: "", className: "" };
+  elements.targetPriceResult = { value: "", textContent: "", className: "" };
+  elements.targetPriceHint = { value: "", textContent: "", className: "" };
+  const context = {
+    ids,
+    el: id => elements[id] || (elements[id] = { value: "", textContent: "", className: "" }),
+    money: n => Number(n).toFixed(2) + " ₽",
+    hasPlan: () => true
+  };
+  vm.runInNewContext(source + "\\n" + targetSource + "\\nupdateTargetPrice();", context);
+  return elements;
+}
 
 const ids = [
   "market", "price", "cost", "commission", "logistics",
@@ -95,4 +114,16 @@ test("tax input clearly states the simplified price-based tax assumption", () =>
   assert.ok(html.includes("Налог в модели, % от цены продажи"));
   assert.ok(html.includes("налог считается как указанная ставка от цены продажи"));
   assert.ok(html.includes("сервис не определяет налоговый режим и не рассчитывает его автоматически"));
+});
+
+
+test("target price includes expected non-buyout expenses", () => {
+  const elements = runTargetPrice({ buyoutRate: "80", returnCostPerNonBuyout: "100" });
+  const expected = (800 + 250 + 200 + 140 + 25) / (1 - 0.15 - 0.06 - 0.20);
+  assert.ok(Math.abs(Number(elements.targetPriceResult.textContent.replace(" ₽", "")) - expected) < 0.01);
+});
+
+test("target price refuses impossible margin after commission and tax", () => {
+  const elements = runTargetPrice({ targetMargin: "90" });
+  assert.equal(elements.targetPriceResult.textContent, "Невозможно рассчитать");
 });
