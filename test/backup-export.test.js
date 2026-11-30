@@ -23,7 +23,7 @@ test("database export uses a consistent read-only snapshot and includes schema p
     "pg_constraint",
     "pg_indexes",
     "pg_sequences",
-    "json_agg(to_jsonb(t))",
+    "json_agg(to_jsonb(t)::text)",
     "createGzip",
     "Cache-Control",
     "ROLLBACK"
