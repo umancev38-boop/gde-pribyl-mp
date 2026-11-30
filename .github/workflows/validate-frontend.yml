@@ -22,7 +22,7 @@ jobs:
           python3 - <<'PY'
           import re, subprocess, tempfile, pathlib, sys
           html = pathlib.Path("index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, re.I | re.S)
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, re.I | re.S)
           if not scripts:
               raise SystemExit("No inline JavaScript blocks found")
           for index, source in enumerate(scripts):
@@ -34,11 +34,11 @@ jobs:
                       print(result.stdout)
                       print(result.stderr)
                       raise SystemExit(f"JavaScript syntax failed in inline script {index + 1}")
-          ids_match = re.search(r"const ids=\\[([^\\]]+)\\]", html)
+          ids_match = re.search(r"const ids=\[([^\]]+)\]", html)
           if not ids_match:
               raise SystemExit("Calculator input ID list not found")
           calculator_ids = re.findall(r"'([^']+)'", ids_match.group(1))
-          html_ids = set(re.findall(r'\\bid="([^"]+)"', html))
+          html_ids = set(re.findall(r'\bid="([^"]+)"', html))
           missing = sorted(set(calculator_ids) - html_ids)
           if missing:
               raise SystemExit("Calculator inputs missing from HTML: " + ", ".join(missing))
