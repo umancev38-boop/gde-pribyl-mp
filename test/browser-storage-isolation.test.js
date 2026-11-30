@@ -18,13 +18,10 @@ test("account switching restores only that profile's local data", () => {
   assert.match(html, /setStorageScope\(accountUser\?\.id\?\?null\)/);
   assert.match(html, /setStorageScope\(null\);renderRecords\(\)/);
   assert.match(html, /recordsPanel\.style\.display='none'/);
-  assert.match(html, /loadMarketplaceConnections/);
-  assert.match(html, /marketplaceLoadGeneration/);
-  assert.match(html, /generation!==marketplaceLoadGeneration/);
   const scopeSwitch = html.slice(html.indexOf("function setStorageScope"), html.indexOf("const parseWBNumber"));
-  assert.ok(scopeSwitch.indexOf("marketplaceLoadGeneration++") < scopeSwitch.indexOf("storageScope=next"));
-  assert.match(scopeSwitch, /marketplaceState\.wildberries=null;marketplaceState\.ozon=null;ozonDemoActive=false/);
-  assert.match(scopeSwitch, /renderMarketplaceState\(\)/);
+  assert.ok(scopeSwitch.indexOf("storageScope=next") > 0);
+  assert.match(scopeSwitch, /PRODUCT_KEY=PRODUCT_KEY_BASE\+suffix/);
+  assert.doesNotMatch(scopeSwitch, /marketplace|ozonDemo|connectWb|connectOzon/i);
   assert.match(html, /recordsPanel\.style\.display='';renderRecords\(\)/);
 });
 
@@ -55,7 +52,7 @@ test("backup restore rolls back all local datasets if any storage write fails", 
 
 
 test("cloud sync cannot write a stale account response into the newly selected account", () => {
-  const sync = html.slice(html.indexOf("async function syncAccount"), html.indexOf("const marketplaceState"));
+  const sync = html.slice(html.indexOf("async function syncAccount"), html.indexOf("async function startPayment"));
   assert.match(sync, /const syncUserId=String\(accountUser\.id\),syncScope=storageScope/);
   assert.match(sync, /const ensureCurrentAccount=\(\)=>/);
   const initialRead = sync.indexOf("let cloud=await apiRequest('/api/account/data')");
@@ -78,29 +75,11 @@ test("cloud sync deduplicates records regardless of JSON object key order", () =
 });
 
 
-test("marketplace connect, refresh and disconnect ignore responses from a previous account", () => {
-  assert.match(html, /function captureMarketplaceContext\(\)/);
-  assert.match(html, /function isMarketplaceContextCurrent\(context\)/);
-  assert.match(html, /context\.generation===marketplaceLoadGeneration/);
-  assert.match(html, /storageScope===context\.scope/);
-  const scopeSwitch = html.slice(html.indexOf("function setStorageScope"), html.indexOf("const parseWBNumber"));
-  assert.match(scopeSwitch, /marketplaceLoadGeneration\+\+/);
-  assert.match(scopeSwitch, /button\.disabled=false/);
-  for (const [name, nextName] of [
-    ["connectMarketplace", "refreshMarketplace"],
-    ["refreshMarketplace", "disconnectMarketplace"],
-    ["disconnectMarketplace", "el('connectWb')"]
-  ]) {
-    const start = html.indexOf("async function " + name);
-    const end = html.indexOf(nextName.startsWith("el(") ? nextName : "async function " + nextName, start + 1);
-    assert.ok(start >= 0 && end > start, name + " block exists");
-    const block = html.slice(start, end);
-    assert.match(block, /const context=captureMarketplaceContext\(\)/, name + " captures request scope");
-    assert.match(block, /if\(!isMarketplaceContextCurrent\(context\)\)return/, name + " ignores stale response");
-    assert.match(block, /if\(isMarketplaceContextCurrent\(context\)\)/, name + " guards UI updates");
-  }
+test("frontend account switching no longer depends on marketplace API credentials", () => {
+  assert.doesNotMatch(html, /\/api\/marketplaces/);
+  assert.doesNotMatch(html, /marketplaceLoadGeneration|connectMarketplace|refreshMarketplace|disconnectMarketplace/);
+  assert.match(html, /setStorageScope\(accountUser\?\.id\?\?null\)/);
 });
-
 
 test("reset example button clears every numeric calculator field and recalculates results", () => {
   assert.match(html, /<button id="reset"[^>]*type="button">Сбросить пример<\/button>/);
