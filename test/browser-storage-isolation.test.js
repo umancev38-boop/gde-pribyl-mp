@@ -67,6 +67,17 @@ test("cloud sync cannot write a stale account response into the newly selected a
   assert.match(sync, /if\(String\(accountUser\?\.id\?\?'\'\)===syncUserId&&storageScope===syncScope\)setAccountStatus/);
 });
 
+test("restored account sessions automatically sync cloud data on startup", () => {
+  assert.match(html, /async function refreshSubscription\\(\\{syncData=false\\}=\\{\\}\\)/);
+  assert.match(html, /if\\(syncData&&accountUser\\)await syncAccount\\(\\)/);
+  assert.match(html, /refreshSubscription\\(\\{syncData:true\\}\\)/);
+});
+
+test("successful login, registration and recovery sync account data after authentication", () => {
+  const auth = html.slice(html.indexOf("async function runAuthAction"), html.indexOf("function normalizePhoneInput"));
+  assert.match(auth, /await refreshSubscription\\(\\);\\s*await syncAccount\\(\\);/);
+});
+
 test("cloud sync deduplicates records regardless of JSON object key order", () => {
   const sync = html.slice(html.indexOf("function stableSerialize"), html.indexOf("async function syncAccount"));
   assert.match(sync, /Object\.keys\(value\)\.sort\(\)/);
