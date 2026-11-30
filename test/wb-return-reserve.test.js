@@ -37,11 +37,10 @@ test("WB commission fields are mapped to the correct sales schemes", () => {
 });
 
 
-test("reset example restores the original calculator defaults instead of clearing every field", () => {
-  assert.match(html, /const DEFAULT_VALUES=Object\.fromEntries\(ids\.map\(id=>\[id,el\(id\)\.tagName==='SELECT'\?el\(id\)\.value:el\(id\)\.defaultValue\]\)\)/);
-  assert.match(html, /field\.value=DEFAULT_VALUES\[id\]\?\?''/);
-  assert.match(html, /el\('targetMargin'\)\.value=el\('targetMargin'\)\.defaultValue/);
-  assert.doesNotMatch(html, /function resetExample\(\)\s*\{\s*for\(const id of ids\)\s*\{\s*const field=el\(id\);\s*if\(field\)field\.value='';/);
+test("reset example clears every calculator field instead of restoring defaults", () => {
+  assert.match(html, /function resetExample\(\)[\s\S]*?field\.value=''/);
+  assert.match(html, /el\('targetMargin'\)\.value=''/);
+  assert.match(html, /el\('reset'\)\.blur\(\)/);
 });
 
 test("WB imports reject unusable commission and warehouse data before replacing saved imports", () => {
