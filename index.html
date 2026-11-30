@@ -333,12 +333,15 @@ function calc(){
  el('validation').textContent=valid?'Важно: предварительная модель. Расход на невыкуп распределяется на выкупленные продажи по формуле: стоимость одного невыкупа × (100% − процент выкупа) / процент выкупа. Предполагается, что каждый недовыкупленный заказ возвращается и указанная стоимость включает все расходы по нему. Не дублируй эти суммы в логистике и дополнительном резерве. Тарифы WB подставляются только после загрузки совместимого JSON-файла; тарифы Ozon вводятся вручную. Все ставки необходимо сверять с фактическими начислениями.':'Проверь данные: цена должна быть больше нуля; расходы не могут быть отрицательными; комиссия и налог должны быть от 0 до 100%, а вместе меньше 100%; процент выкупа должен быть больше 0 и не выше 100%; количество продаж должно быть целым числом не меньше 1.';
  return {market:el('market').value,price:p,cost:c,commission:raw.commission,logistics:l,marketplaceAcquiring:acq,marketplaceDelivery:delivery,ads:a,other:o,storage:s,packaging:pack,buyoutRate:raw.buyoutRate,returnCostPerNonBuyout:returnCost,manualReturns:manualRet,expectedReturns,returns:ret,tax:raw.tax,quantity:q,profit,margin,total:profit*q,expenses,expensesPerUnit:expenses,expensesTotal:expenses*q,breakeven:be,valid};
 }
+const DEFAULT_VALUES=Object.fromEntries(ids.map(id=>[id,el(id).tagName==='SELECT'?el(id).value:el(id).defaultValue]));
 function resetExample(){
  for(const id of ids){
   const field=el(id);
-  if(field)field.value='';
+  if(field)field.value=DEFAULT_VALUES[id]??'';
  }
+ el('targetMargin').value=el('targetMargin').defaultValue;
  calc();
+ if(hasPlan('pro'))updateTargetPrice();
  el('reset').blur();
 }
 ids.forEach(id=>el(id).addEventListener('input',calc));
@@ -486,12 +489,26 @@ async function loadWBJson(inputId,kind){
   if(!data||typeof data!=='object')throw new Error('JSON должен содержать объект или массив.');
   if(kind==='commission'){
    const rows=getWBReport(data);
-   if(!rows.length||!rows.some(row=>row.subjectName||row.subjectID!==undefined||row.parentName))throw new Error('Не найден корректный массив report с категориями комиссий.');
+   const usableRows=rows.filter(row=>{
+    const hasCategory=Boolean(row.subjectName||row.subjectID!==undefined||row.parentName);
+    const hasCommission=['paidStorageKgvp','kgvpMarketplace','kgvpSupplier'].some(field=>{
+     const value=parseWBNumber(row[field]);return value!==null&&value>=0&&value<=100;
+    });
+    return hasCategory&&hasCommission;
+   });
+   if(!usableRows.length)throw new Error('Не найдено ни одной категории с корректной числовой комиссией. Предыдущая выгрузка сохранена.');
    localStorage.setItem(WB_COMMISSION_KEY,JSON.stringify(data));
    wbCommissions=data;refreshWBCategories();
   }else{
    const rows=getWBWarehouses(data);
-   if(!rows.length||!rows.some(row=>row.warehouseName))throw new Error('Не найден корректный массив warehouseList со складами.');
+   const usableRows=rows.filter(row=>{
+    if(!row.warehouseName)return false;
+    const validFields=fields=>fields.every(field=>{const value=parseWBNumber(row[field]);return value!==null&&value>=0});
+    const fbo=validFields(['boxDeliveryBase','boxDeliveryLiter','boxDeliveryCoefExpr','boxStorageBase','boxStorageLiter','boxStorageCoefExpr']);
+    const fbs=validFields(['boxDeliveryMarketplaceBase','boxDeliveryMarketplaceLiter','boxDeliveryMarketplaceCoefExpr','boxStorageBase','boxStorageLiter','boxStorageCoefExpr']);
+    return fbo||fbs;
+   });
+   if(!usableRows.length)throw new Error('Не найден склад с полными числовыми ставками доставки и хранения. Предыдущая выгрузка сохранена.');
    localStorage.setItem(WB_BOX_KEY,JSON.stringify(data));
    wbBoxRates=data;refreshWBWarehouses();
   }
