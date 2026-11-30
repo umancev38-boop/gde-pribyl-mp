@@ -441,6 +441,7 @@ el('importData').addEventListener('change',async event=>{
    try{previousDeleted===null?localStorage.removeItem(DELETED_KEY):localStorage.setItem(DELETED_KEY,previousDeleted)}catch{}
    throw new Error('Не удалось полностью восстановить данные. Предыдущие записи сохранены, если браузер разрешил откат.');
   }
+  corruptedStores.delete(PRODUCT_KEY);corruptedStores.delete(HISTORY_KEY);corruptedStores.delete(DELETED_KEY);
   renderRecords();renderBusinessDashboard();
   el('backupStatus').textContent='Данные успешно восстановлены. Для аккаунта нажми «Синхронизировать данные», чтобы отправить копию в облако.';
  }catch(err){el('backupStatus').textContent='Ошибка: '+err.message;}
