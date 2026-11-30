@@ -821,9 +821,19 @@ async function handleResult(req, res) {
     userFieldPresent: Boolean(userId),
     signaturePresent: Boolean(signature)
   }));
-  if (!/^\d+$/.test(userId) || !/^\d+$/.test(invoiceId) || !/^\d+\.\d{2,6}$/.test(amount) ||
-      !safeEqual(resultSignature(params), signature)) {
-    console.warn("Robokassa result rejected: invalid fields or signature");
+  const fieldsValid = /^\d+$/.test(userId) && /^\d+$/.test(invoiceId) &&
+    /^\d+(?:\.\d{1,6})?$/.test(amount);
+  const signatureValid = fieldsValid && Boolean(signature) && safeEqual(resultSignature(params), signature);
+  if (!fieldsValid || !signatureValid) {
+    console.warn("Robokassa result rejected", JSON.stringify({
+      reason: !fieldsValid ? "invalid_fields" : "signature_mismatch",
+      invoicePresent: Boolean(invoiceId),
+      userFieldPresent: Boolean(userId),
+      amountFormatValid: /^\d+(?:\.\d{1,6})?$/.test(amount),
+      signaturePresent: Boolean(signature),
+      signatureLength: signature.length,
+      hashAlgorithm: HASH_ALGORITHM
+    }));
     return res.status(400).send("BAD_SIGNATURE");
   }
 
@@ -850,26 +860,34 @@ async function handleResult(req, res) {
       console.warn("Robokassa result rejected: amount mismatch");
       return res.status(400).send("AMOUNT_MISMATCH");
     }
-    if (payment.status !== "paid") {
-      const plan = plans[payment.plan_code];
-      if (!plan || !Number.isInteger(Number(plan.days)) || Number(plan.days) < 1) {
-        await client.query("ROLLBACK");
-        return res.status(500).send("PLAN_CONFIG_ERROR");
-      }
-      await client.query(
-        "UPDATE payments SET status='paid', paid_at=NOW() WHERE id=$1",
-        [payment.id]
-      );
-      await client.query(
-        `INSERT INTO subscriptions(plan_code, starts_at, expires_at, payment_id, user_id)
-         SELECT $1, start_at, start_at + ($2::int * INTERVAL '1 day'), $3, $4
-         FROM (
-           SELECT GREATEST(NOW(), COALESCE(MAX(s.expires_at), NOW())) AS start_at
-           FROM subscriptions s WHERE s.user_id = $4
-         ) active_period`,
-        [payment.plan_code, Number(plan.days), payment.id, Number(userId)]
-      );
+    const plan = plans[payment.plan_code];
+    if (!plan || !Number.isInteger(Number(plan.days)) || Number(plan.days) < 1) {
+      await client.query("ROLLBACK");
+      return res.status(500).send("PLAN_CONFIG_ERROR");
     }
+
+    // Always reconcile the entitlement, even when an older deployment already
+    // marked the payment paid but failed to create its subscription.
+    await client.query(
+      "UPDATE payments SET status='paid', paid_at=COALESCE(paid_at,NOW()) WHERE id=$1",
+      [payment.id]
+    );
+    const ensured = await client.query(
+      `INSERT INTO subscriptions(plan_code, starts_at, expires_at, payment_id, user_id)
+       SELECT $1, start_at, start_at + ($2::int * INTERVAL '1 day'), $3, $4
+       FROM (
+         SELECT GREATEST(NOW(), COALESCE(MAX(s.expires_at), NOW())) AS start_at
+         FROM subscriptions s WHERE s.user_id = $4
+       ) active_period
+       ON CONFLICT (payment_id) DO NOTHING
+       RETURNING id`,
+      [payment.plan_code, Number(plan.days), payment.id, Number(userId)]
+    );
+    console.info("Robokassa entitlement reconciled", JSON.stringify({
+      invoicePresent: true,
+      paymentWasAlreadyPaid: payment.status === "paid",
+      subscriptionCreated: ensured.rowCount === 1
+    }));
     await client.query("COMMIT");
     console.info("Robokassa result processed: payment paid and subscription ensured");
     return res.type("text/plain").send(`OK${invoiceId}`);
