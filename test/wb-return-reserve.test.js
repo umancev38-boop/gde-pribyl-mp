@@ -15,3 +15,14 @@ test("calculator describes profit as an estimate based on entered data", () => {
   assert.match(html, /расчётную прибыль с одной продажи и маржинальность по введённым данным/);
   assert.doesNotMatch(html, /Калькулятор покажет точную прибыль с одной продажи/);
 });
+
+
+test("WB tariff coefficients are retained but not multiplied twice", () => {
+  assert.ok(html.includes("const deliveryCoef=parseWBNumber(scheme==='fbo'?warehouse.boxDeliveryCoefExpr:warehouse.boxDeliveryMarketplaceCoefExpr);"));
+  assert.ok(html.includes("const storageBase=parseWBNumber(warehouse.boxStorageBase),storageLiter=parseWBNumber(warehouse.boxStorageLiter),storageCoef=parseWBNumber(warehouse.boxStorageCoefExpr);"));
+  assert.ok(html.includes("const logistics=deliveryBase+extraLiters*deliveryLiter;"));
+  assert.ok(html.includes("const storage=(storageBase+extraLiters*storageLiter)*storageDays;"));
+  assert.ok(html.includes("уже включены в ставки, повторно не умножаются"));
+  assert.ok(!html.includes("const logistics=(deliveryBase+extraLiters*deliveryLiter)*deliveryCoef/100;"));
+  assert.ok(!html.includes("const storage=(storageBase+extraLiters*storageLiter)*storageCoef/100*storageDays;"));
+});
