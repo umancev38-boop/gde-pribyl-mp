@@ -175,3 +175,33 @@ test("target price refuses impossible margin after commission and tax", () => {
   const elements = runTargetPrice({ targetMargin: "90" });
   assert.equal(elements.targetPriceResult.textContent, "Невозможно рассчитать");
 });
+
+
+test("reset example clears every calculator field and target margin", () => {
+  const resetStart = html.indexOf("function resetExample(){");
+  const resetEnd = html.indexOf("function handleCalculatorInput(){", resetStart);
+  assert.ok(resetStart >= 0 && resetEnd > resetStart, "production reset handler must be present");
+  const resetSource = html.slice(resetStart, resetEnd);
+  const elements = Object.fromEntries([...ids, "targetMargin", "reset"].map(id => [id, {
+    value: "filled",
+    blur() { this.blurred = true; }
+  }]));
+  let calculations = 0;
+  let targetRefreshes = 0;
+  const context = {
+    ids,
+    el: id => elements[id],
+    calc() { calculations++; },
+    hasPlan(plan) { return plan === "pro"; },
+    updateTargetPrice() { targetRefreshes++; }
+  };
+  vm.runInNewContext(resetSource + "\nresetExample();", context);
+  for (const id of [...ids, "targetMargin"]) {
+    assert.equal(elements[id].value, "", id + " must be cleared");
+  }
+  assert.equal(calculations, 1, "results must refresh after clearing");
+  assert.equal(targetRefreshes, 1, "PRO target price must refresh after clearing");
+  assert.equal(elements.reset.blurred, true, "reset button must release focus");
+  assert.ok(html.includes("el('reset').addEventListener('click',resetExample);"),
+    "reset button must invoke the clearing handler");
+});
