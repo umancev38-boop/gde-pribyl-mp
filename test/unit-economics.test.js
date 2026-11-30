@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const start = html.indexOf("function calc(){");
+const end = html.indexOf("const DEFAULT_VALUES", start);
+assert.ok(start >= 0 && end > start, "production calc() function must be present");
+const source = html.slice(start, end);
+
+const ids = [
+  "market", "price", "cost", "commission", "logistics",
+  "marketplaceAcquiring", "marketplaceDelivery", "ads", "other",
+  "storage", "packaging", "returns", "buyoutRate",
+  "returnCostPerNonBuyout", "tax", "quantity"
+];
+
+function runCalc(overrides = {}) {
+  const values = {
+    market: "Wildberries",
+    price: "2490",
+    cost: "800",
+    commission: "15",
+    logistics: "250",
+    marketplaceAcquiring: "0",
+    marketplaceDelivery: "0",
+    ads: "200",
+    other: "140",
+    storage: "0",
+    packaging: "0",
+    returns: "0",
+    buyoutRate: "100",
+    returnCostPerNonBuyout: "0",
+    tax: "6",
+    quantity: "1",
+    ...overrides
+  };
+  const elements = Object.fromEntries(ids.map(id => [id, {
+    value: values[id],
+    textContent: "",
+    className: ""
+  }]));
+  const context = {
+    ids,
+    el: id => elements[id],
+    money: n => Number(n).toFixed(2) + " ₽",
+    show: n => Number.isFinite(n) ? Number(n).toFixed(2) + " ₽" : "—"
+  };
+  vm.runInNewContext(source + "\nresult = calc();", context);
+  return { result: context.result, elements };
+}
+
+test("production calculator matches the published default example", () => {
+  const { result } = runCalc();
+  assert.equal(result.valid, true);
+  assert.ok(Math.abs(result.profit - 577.1) < 1e-9);
+  assert.ok(Math.abs(result.expenses - 1912.9) < 1e-9);
+  assert.ok(Math.abs(result.breakeven - 1759.493670886076) < 1e-9);
+  assert.equal(result.total, result.profit);
+});
+
+test("non-buyout costs are distributed across successful sales by the buyout rate", () => {
+  const { result } = runCalc({ buyoutRate: "80", returnCostPerNonBuyout: "100" });
+  assert.equal(result.valid, true);
+  assert.equal(result.expectedReturns, 25);
+  assert.equal(result.returns, 25);
+  assert.ok(Math.abs(result.profit - 552.1) < 1e-9);
+});
+
+test("manual return reserve is added once and quantity scales totals only", () => {
+  const { result } = runCalc({
+    buyoutRate: "50",
+    returnCostPerNonBuyout: "100",
+    returns: "30",
+    quantity: "3"
+  });
+  assert.equal(result.valid, true);
+  assert.equal(result.expectedReturns, 100);
+  assert.equal(result.returns, 130);
+  assert.ok(Math.abs(result.profit - 447.1) < 1e-9);
+  assert.ok(Math.abs(result.total - 1341.3) < 1e-9);
+  assert.ok(Math.abs(result.expensesTotal - result.expenses * 3) < 1e-9);
+});
+
+test("invalid percentages and fractional sale quantities are rejected", () => {
+  assert.equal(runCalc({ commission: "95", tax: "6" }).result.valid, false);
+  assert.equal(runCalc({ buyoutRate: "0" }).result.valid, false);
+  assert.equal(runCalc({ quantity: "1.5" }).result.valid, false);
+  assert.equal(runCalc({ logistics: "-1" }).result.valid, false);
+});
