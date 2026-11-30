@@ -892,24 +892,28 @@ async function verifyDbRoundTrip() {
   } catch(error) { await client.query("ROLLBACK").catch(()=>{}); throw error; }
   finally { client.release(); }
 }
-app.listen(PORT, async () => {
+async function startServer() {
   try {
+    // Do not open the HTTP port until every required database table exists and the DB round-trip check passes.
     await initDb();
     await verifyDbRoundTrip();
     console.log("PostgreSQL read/write smoke test passed (transaction rolled back)");
-    console.log(`Где прибыль МП API 1.0.0 listening on ${PORT}`);
-    console.log("Payment configuration:", JSON.stringify({
-      databaseConfigured: Boolean(pool),
-      authMode: "phone-password-recovery-codes",
-      merchantConfigured: Boolean(MERCHANT_LOGIN),
-      passwordsConfigured: Boolean(PASSWORD_1 && PASSWORD_2),
-      plansConfigured: Object.keys(plans).length > 0,
-      planCodes: Object.keys(plans),
-      testMode: TEST_MODE,
-      hashAlgorithm: HASH_ALGORITHM
-    }));
+    app.listen(PORT, () => {
+      console.log(`Где прибыль МП API 1.0.0 listening on ${PORT}`);
+      console.log("Payment configuration:", JSON.stringify({
+        databaseConfigured: Boolean(pool),
+        authMode: "phone-password-recovery-codes",
+        merchantConfigured: Boolean(MERCHANT_LOGIN),
+        passwordsConfigured: Boolean(PASSWORD_1 && PASSWORD_2),
+        plansConfigured: Object.keys(plans).length > 0,
+        planCodes: Object.keys(plans),
+        testMode: TEST_MODE,
+        hashAlgorithm: HASH_ALGORITHM
+      }));
+    });
   } catch (error) {
     console.error("Database initialization failed:", error.message);
     process.exit(1);
   }
-});
+}
+startServer();
