@@ -27,7 +27,7 @@ test("logical backup restores schema, rows, and identity sequence into an isolat
         { name: "id", data_type: "bigint", not_null: true, column_default: null, identity_generation: "a", generated: "" },
         { name: "label", data_type: "text", not_null: true, column_default: null, identity_generation: "", generated: "" }
       ], constraints: [{ name: "backup_fixture_pkey", type: "p", definition: "PRIMARY KEY (id)" }], indexes: [],
-      rowCount: 2, rows: [{ id: "1", label: "first" }, { id: "2", label: "second" }] },
+      rowCount: 2, rows: ['{"id":"1","label":"first"}', '{"id":"2","label":"second"}'] },
       { type: "sequences", items: [{ schemaname: "public", sequencename: "backup_fixture_id_seq", data_type: "bigint", start_value: "1", min_value: "1", max_value: "9223372036854775807", increment_by: "1", cycle: false, cache_size: "1", last_value: "2" }] }
     ];
     const signedContent = unsignedRecords.map((record) => JSON.stringify(record)).join("\n") + "\n";
