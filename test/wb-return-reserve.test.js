@@ -35,3 +35,15 @@ test("WB commission fields are mapped to the correct sales schemes", () => {
   assert.doesNotMatch(html, /scheme==='fbo'\?chosen\.kgvpMarketplace:chosen\.kgvpSupplier/);
   assert.doesNotMatch(html, /scheme==='fbo'\?chosen\.paidStorageKgvp:chosen\.kgvpSupplier/);
 });
+
+
+test("WB imports reject incomplete tariffs before replacing previously saved data", () => {
+  assert.match(html, /hasUsableWBCommissionRows\(rows\)/);
+  assert.match(html, /paidStorageKgvp.*kgvpMarketplace/);
+  assert.match(html, /hasUsableWBWarehouseRows\(rows\)/);
+  assert.match(html, /полным набором числовых ставок доставки и хранения\. Старые тарифы сохранены/);
+});
+test("reset example restores the documented calculator defaults", () => {
+  assert.match(html, /const example=\{market:'Wildberries',price:'2490',cost:'800',commission:'15'/);
+  assert.match(html, /field\.value=example\[id\]\?\?''/);
+});
