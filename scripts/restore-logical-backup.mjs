@@ -61,7 +61,6 @@ try {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("SET LOCAL session_replication_role = replica");
     await client.query("DROP SCHEMA public CASCADE");
     await client.query("CREATE SCHEMA public");
     await client.query("GRANT ALL ON SCHEMA public TO CURRENT_USER");
@@ -148,17 +147,11 @@ try {
 
     for (const sequence of sequenceRecords) {
       const sequenceName = sequence.sequencename;
-      const identityOwner = [...tables].some((table) =>
-        identitySequenceNames.has(sequenceName) &&
-        table.columns.some((column) => column.identity_generation && table.name + "_" + column.name + "_seq" === sequenceName)
-      );
-      if (!identityOwner) {
-        const last = sequence.last_value;
-        if (last === null || last === undefined) {
-          await client.query("SELECT setval($1::regclass, $2, false)", ["public." + sequenceName, Number(sequence.start_value)]);
-        } else {
-          await client.query("SELECT setval($1::regclass, $2, true)", ["public." + sequenceName, String(last)]);
-        }
+      const last = sequence.last_value;
+      if (last === null || last === undefined) {
+        await client.query("SELECT setval($1::regclass, $2, false)", ["public." + sequenceName, Number(sequence.start_value)]);
+      } else {
+        await client.query("SELECT setval($1::regclass, $2, true)", ["public." + sequenceName, String(last)]);
       }
     }
 
