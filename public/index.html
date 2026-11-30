@@ -368,7 +368,8 @@ function resetExample(){
  if(hasPlan('pro'))updateTargetPrice();
  el('reset').blur();
 }
-ids.forEach(id=>el(id).addEventListener('input',calc));
+function handleCalculatorInput(){const data=calc();if(hasPlan('pro'))updateTargetPrice(data)}
+ids.forEach(id=>el(id).addEventListener('input',handleCalculatorInput));
 el('reset').addEventListener('click',resetExample);
 function snapshot(){const x=calc();return {...x,values:Object.fromEntries(ids.map(id=>[id,el(id).value])),savedAt:new Date().toISOString()}}
 function legacyRecordId(item,namespace){
@@ -609,8 +610,8 @@ try{
  updateWBApplyState();
  if(wbCommissions||wbBoxRates)setWBStatus('Найдены ранее загруженные данные WB на этом устройстве. Для применения проверь категорию, склад и параметры товара.',false);
 }catch(e){wbCommissions=null;wbBoxRates=null;setWBStatus('Сохранённые данные тарифов повреждены. Загрузи JSON-файлы заново.',true)}
-function updateTargetPrice(){
- const target=Number(el('targetMargin').value),data=calc();
+function updateTargetPrice(data){
+ const target=Number(el('targetMargin').value);if(!data||typeof data.valid!=='boolean')data=calc();
  if(!hasPlan('pro'))return;
  if(!data.valid||!Number.isFinite(target)||target<0||target>90){el('targetPriceResult').textContent='Проверь параметры';el('targetPriceHint').textContent='Цель должна быть от 0 до 90%';return}
  const denominator=1-data.commission/100-data.tax/100-target/100;
