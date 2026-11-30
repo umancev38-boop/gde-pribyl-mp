@@ -815,7 +815,7 @@ async function handleResult(req, res) {
   const amount = String(params.OutSum || "");
   const signature = String(params.SignatureValue || "");
   const userId = String(params.Shp_user || "");
-  if (!/^\d+$/.test(userId) || !/^\d+$/.test(invoiceId) || !/^\d+\.\d{2}$/.test(amount) ||
+  if (!/^\d+$/.test(userId) || !/^\d+$/.test(invoiceId) || !/^\d+\.\d{2,6}$/.test(amount) ||
       !safeEqual(resultSignature(params), signature)) {
     return res.status(400).send("BAD_SIGNATURE");
   }
