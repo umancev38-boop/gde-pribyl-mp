@@ -38,7 +38,7 @@ test("backup restore validates size, shape, quotas and calculator values before 
   assert.match(html, /!\[1,2,BACKUP_VERSION\]\.includes\(data\.backupVersion\)/);
   assert.match(html, /data\.products\.length>limits\.products\|\|data\.history\.length>limits\.history/);
   assert.match(html, /Object\.hasOwn\(item\.values,id\)/);
-  assert.match(html, /item\.values\[id\]\.length<=100/);
+  assert.match(html, /Number\.isFinite\(Number\(value\)\)&&Number\(value\)>=0/);
 });
 
 test("backup restore rolls back all local datasets if any storage write fails", () => {
