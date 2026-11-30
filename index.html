@@ -121,7 +121,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <div class="metric"><span>Прибыль на объём</span><strong id="total">577,10 ₽</strong></div>
 <div class="metric"><span>Расходы всего</span><strong id="expenses">1 912,90 ₽</strong></div>
 <div class="metric"><span>Расходы на единицу</span><strong id="expensePerUnit">1 912,90 ₽</strong></div>
-<div class="metric"><span>Безубыточная цена</span><strong id="breakeven">1 759,49 ₽</strong></div>
+<div class="metric" id="breakevenMetric"><span>Безубыточная цена · PRO</span><strong id="breakeven">1 759,49 ₽</strong></div>
 </div>
 <div class="breakdown"><h2 style="margin:20px 0 6px">Расходы на одну единицу</h2>
 <div class="line"><span>Комиссия площадки</span><b id="feeValue">374 ₽</b></div>
@@ -139,7 +139,9 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <div id="targetPriceLockNotice" class="tariffStatus warn">Расчёт целевой цены доступен в PRO и BUSINESS.</div>
 <div id="targetPriceContent" hidden><div class="field"><label for="targetMargin">Целевая маржинальность, %</label><input id="targetMargin" type="number" min="0" max="90" step="0.5" value="20"></div><div class="result"><div id="targetPriceResult" class="profit">—</div><small id="targetPriceHint">Рекомендуемая цена продажи</small></div></div></section>
 <section class="panel tariffPanel" aria-labelledby="tariffTitle">
-<h2 id="tariffTitle">Тарифы Wildberries</h2>
+<h2 id="tariffTitle">Тарифы Wildberries · PRO</h2>
+<div id="wbTariffLockNotice" class="tariffStatus warn">Импорт тарифов Wildberries доступен в PRO и BUSINESS. В FREE можно вручную указать расходы в калькуляторе.</div>
+<div id="wbTariffContent" hidden>
 <p class="tariffIntro">Загрузи совместимые JSON-файлы тарифов WB, если они у тебя уже есть. Сервис не обращается к API и не требует ключей. Модуль проверит структуру, предложит категорию и склад и рассчитает расходы по введённым параметрам.</p>
 <div class="tariffGrid">
 <div class="field">
@@ -188,10 +190,13 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <div class="tariffData">
 <p class="hint">Безопасность: ручной импорт JSON остаётся резервным способом. Для расчёта не требуются API-ключи. Используй доступную официальную выгрузку или вводи фактические значения вручную.</p>
 </div>
+</div>
 </section>
 
 <section class="panel tariffPanel" id="ozonManualTariffs" aria-labelledby="ozonManualTitle">
-<h2 id="ozonManualTitle">Тарифы Ozon без API-ключей</h2>
+<h2 id="ozonManualTitle">Тарифы Ozon без API-ключей · PRO</h2>
+<div id="ozonTariffLockNotice" class="tariffStatus warn">Расширенный модуль ручных тарифов Ozon доступен в PRO и BUSINESS. В FREE остаётся обычный ручной ввод расходов в калькуляторе.</div>
+<div id="ozonTariffContent" hidden>
 <p class="tariffIntro">Введи значения из доступной тебе выгрузки, отчёта или расчёта Ozon. Никакого подключения к кабинету и API-ключей не требуется. Пустые поля расходов не меняют текущие значения калькулятора.</p>
 <div class="tariffGrid">
  <div class="field"><label for="ozonManualScheme">Схема продажи (для справки)</label><select id="ozonManualScheme"><option value="fbo">FBO</option><option value="fbs">FBS</option></select></div>
@@ -207,6 +212,7 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 <div class="tariffTools"><button id="applyOzonManualTariffs" type="button">Применить введённые значения</button></div>
 <div id="ozonManualStatus" class="tariffStatus warn" role="status" aria-live="polite">Данные не введены. Никакие тарифы Ozon не подставляются автоматически.</div>
 <p class="hint">Это ручные значения, а не автоматически подтверждённые тарифы Ozon. Сохраняй дату и источник, сверяй ставки с фактическими начислениями. Не включай одну и ту же услугу одновременно в доставку и резерв.</p>
+</div>
 </section>
 
 <section class="panel accountPanel" id="accountPanel" aria-labelledby="accountTitle">
@@ -311,7 +317,7 @@ const BACKUP_VERSION=3;
 let currentPlan='free';
 const PLAN_LIMITS={free:{products:5,history:20},pro:{products:200,history:1000},business:{products:5000,history:10000}};
 const PLAN_RANK={free:0,pro:1,business:2};
-const hasPlan=plan=>PLAN_RANK[currentPlan]>=PLAN_RANK[plan];
+const hasPlan=plan=>Boolean(accountUser?.isOwner)||PLAN_RANK[currentPlan]>=PLAN_RANK[plan];
 const corruptedStores=new Set();
 const reportCorruptStore=()=>{
  const status=document.getElementById('backupStatus');
@@ -674,6 +680,9 @@ function renderBusinessDashboard(){
 function updatePlanUI(){
  const pro=hasPlan('pro'),business=hasPlan('business');
  el('targetPriceLockNotice').hidden=pro;el('targetPriceContent').hidden=!pro;
+ el('wbTariffLockNotice').hidden=pro;el('wbTariffContent').hidden=!pro;
+ el('ozonTariffLockNotice').hidden=pro;el('ozonTariffContent').hidden=!pro;
+ el('breakevenMetric').hidden=!pro;
  el('businessLockNotice').hidden=business;el('businessContent').hidden=!business;
  if(pro)updateTargetPrice();
  renderBusinessDashboard();
@@ -964,6 +973,7 @@ async function syncAccount(){
 el('syncAccount').addEventListener('click',syncAccount);
 
 function applyOzonManualTariffs(){
+ if(!hasPlan('pro')){el('ozonManualStatus').textContent='Расширенные тарифы Ozon доступны в PRO и BUSINESS.';el('ozonManualStatus').className='tariffStatus warn';return}
  const date=el('ozonManualDate').value;
  const source=el('ozonManualSource').value.trim();
  const scheme=el('ozonManualScheme').value;
