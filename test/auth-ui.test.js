@@ -38,3 +38,9 @@ test("root and published calculator pages stay identical and reset clears every 
   assert.ok(reset[1].includes("el('targetMargin').value=''"), "reset must clear target margin");
   assert.ok(reset[1].includes("calc()"), "reset must recalculate results");
 });
+
+
+test("PRO-only break-even metric is hidden before subscription state is loaded", () => {
+  assert.match(html, /<div class="metric" id="breakevenMetric" hidden>/);
+  assert.ok(html.includes("el('breakevenMetric').hidden=!pro"));
+});
