@@ -24,10 +24,10 @@ test("copied calculation exposes buyout and return assumptions separately", () =
   assert.match(html, /Дополнительный резерв возвратов и брака: \$\{money\(x\.manualReturns\)\}/);
 });
 
-test("reset action restores the example values in all calculator fields", () => {
+test("reset action clears all calculator fields", () => {
   assert.match(html, /id="reset"[^>]*>Сбросить пример</);
-  assert.match(html, /const DEFAULT_VALUES=Object\.fromEntries\(ids\.map/);
-  assert.match(html, /function resetExample\(\)[\s\S]*?field\.value=DEFAULT_VALUES\[id\]\?\?''/);
+  assert.match(html, /function resetExample\(\)[\s\S]*?field\.value=''/);
+  assert.match(html, /el\('targetMargin'\)\.value=''/);
 });
 
 
