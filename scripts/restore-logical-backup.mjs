@@ -131,7 +131,7 @@ try {
       const sql = "INSERT INTO " + qualified(table.name) + " (" + names.join(",") + ")" +
         (hasIdentity ? " OVERRIDING SYSTEM VALUE" : "") +
         " SELECT " + expressions.join(",");
-      for (const row of table.rows) await client.query(sql, [JSON.stringify(row)]);
+      for (const row of table.rows) await client.query(sql, [typeof row === "string" ? row : JSON.stringify(row)]);
     }
 
     for (const sequence of sequenceRecords) {
