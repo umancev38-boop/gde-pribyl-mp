@@ -24,7 +24,7 @@ function runTargetPrice(overrides = {}) {
     money: n => Number(n).toFixed(2) + " ₽",
     hasPlan: () => true
   };
-  vm.runInNewContext(source + "\\n" + targetSource + "\\nupdateTargetPrice();", context);
+  vm.runInNewContext(source + "\n" + targetSource + "\nupdateTargetPrice();", context);
   return elements;
 }
 
