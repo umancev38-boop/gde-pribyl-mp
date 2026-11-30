@@ -71,7 +71,7 @@ test("cloud sync deduplicates records regardless of JSON object key order", () =
   const sync = html.slice(html.indexOf("function stableSerialize"), html.indexOf("async function syncAccount"));
   assert.match(sync, /Object\.keys\(value\)\.sort\(\)/);
   assert.match(sync, /const key=item&&typeof item.id==='string'\?'id:'\+item.id/);
-  assert.match(sync, /if\(!map.has\(key\)\)map.set\(key,item\)/);
+  assert.match(sync, /if\(!map.has\(key\)\)\{map.set\(key,item\);return\}/);
 });
 
 
@@ -141,4 +141,28 @@ test("successful backup restore clears corrupt-store guards only after all write
   assert.ok(clear > Math.max(...writes), "corruption guards clear only after all restore writes");
   assert.ok(restore.includes("corruptedStores.delete(HISTORY_KEY)"));
   assert.ok(restore.includes("corruptedStores.delete(DELETED_KEY)"));
+});
+
+
+test("sync merge refuses divergent records with the same ID", async () => {
+  const start = html.indexOf("function stableSerialize(value)");
+  const end = html.indexOf("async function syncAccount()", start);
+  assert.ok(start >= 0 && end > start, "sync merge helpers must exist");
+  const source = html.slice(start, end);
+  const vm = await import("node:vm");
+  const context = {};
+  vm.runInNewContext(source + "\nthis.mergeUnique=mergeUnique;", context);
+  const same = { id: "p-1", name: "Product", price: 100 };
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(context.mergeUnique([same], [{ ...same }] ))),
+    [same],
+    "identical copies should merge once"
+  );
+  assert.equal(context.mergeUnique([{ id: "local" }], [{ id: "cloud" }]).length, 2,
+    "different IDs should be preserved together");
+  assert.throws(
+    () => context.mergeUnique([{ id: "p-1", name: "Local edit" }], [{ id: "p-1", name: "Cloud edit" }]),
+    /Конфликт синхронизации/,
+    "different contents with the same ID must stop sync instead of silently choosing cloud"
+  );
 });
