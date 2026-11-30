@@ -29,3 +29,32 @@ test("reset action restores the example values in all calculator fields", () => 
   assert.match(html, /const DEFAULT_VALUES=Object\.fromEntries\(ids\.map/);
   assert.match(html, /function resetExample\(\)[\s\S]*?field\.value=DEFAULT_VALUES\[id\]\?\?''/);
 });
+
+
+test("backup restore rejects nonnumeric and impossible calculator values before writing", async () => {
+  const start = html.indexOf("const validBackupRows=");
+  const end = html.indexOf("if(!validBackupRows", start);
+  assert.ok(start >= 0 && end > start, "backup row validator must exist");
+  const source = html.slice(start, end);
+  const ids = ["market","price","cost","commission","logistics","marketplaceAcquiring","marketplaceDelivery","ads","other","storage","packaging","returns","buyoutRate","returnCostPerNonBuyout","tax","quantity"];
+  const context = { ids };
+  const vm = await import("node:vm");
+  vm.runInNewContext(source + "\nthis.validate = validBackupRows;", context);
+  const values = Object.fromEntries(ids.map(id => [id, id === "market" ? "Wildberries" : "1"]));
+  Object.assign(values, { price: "1000", commission: "15", tax: "6", buyoutRate: "80", quantity: "1" });
+  const row = { name: "Тест", market: "Wildberries", values };
+  const legacy = ["marketplaceAcquiring","marketplaceDelivery","buyoutRate","returnCostPerNonBuyout"];
+  assert.equal(context.validate([row], true, legacy), true);
+  for (const [field, invalid] of [
+    ["price", "0"], ["commission", "NaN"], ["commission", "99"],
+    ["tax", "-1"], ["buyoutRate", "0"], ["quantity", "1.5"],
+    ["logistics", "-10"], ["storage", "Infinity"]
+  ]) {
+    const bad = { ...row, values: { ...values, [field]: invalid } };
+    assert.equal(context.validate([bad], true, legacy), false, field + " must be rejected");
+  }
+  const oldVersion = { ...row, values: { ...values } };
+  delete oldVersion.values.buyoutRate;
+  delete oldVersion.values.returnCostPerNonBuyout;
+  assert.equal(context.validate([oldVersion], true, legacy), true);
+});
