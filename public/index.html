@@ -920,7 +920,8 @@ function applyOzonManualTariffs(){
 }
 el('applyOzonManualTariffs').addEventListener('click',applyOzonManualTariffs);
 
- const original=button.textContent;button.disabled=true;button.textContent='Создаём платёж…';
+ async function startPayment(planCode,button){
+  const original=button.textContent;button.disabled=true;button.textContent='Создаём платёж…';
  try{
   if(!accountUser)throw new Error('Сначала войди в аккаунт.');
   if(!paymentsReady)throw new Error(paymentConfigMessage);
