@@ -147,6 +147,12 @@ test("target price recalculates when a cost input changes", () => {
 });
 
 
+test("manual WB and Ozon tariff application refreshes target price", () => {
+  const refresh = "calc();\n if(hasPlan('pro'))updateTargetPrice();";
+  assert.equal((html.split(refresh).length - 1), 3,
+    "reset, WB tariff application, and Ozon manual tariff application must refresh target price");
+});
+
 test("target price recalculates when the target margin changes", () => {
   const elements = runTargetPrice();
   const before = Number(elements.targetPriceResult.textContent.replace(" ₽", ""));
