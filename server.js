@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 import { createGzip } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 import { PLAN_ENTITLEMENTS, normalizePlanCode, isWithinPlanLimits } from "./lib/entitlements.js";
+import { registerTesterRoutes } from "./lib/testers.js";
 
 const { Pool } = pg;
 const app = express();
@@ -263,6 +264,25 @@ async function initDb() {
     );
     ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users(id);
     CREATE INDEX IF NOT EXISTS subscriptions_user_expiry_idx ON subscriptions(user_id, expires_at DESC);
+    CREATE TABLE IF NOT EXISTS tester_campaigns (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      code_hash TEXT NOT NULL,
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      max_uses INTEGER NOT NULL CHECK (max_uses BETWEEN 1 AND 500),
+      duration_days INTEGER NOT NULL CHECK (duration_days BETWEEN 1 AND 60),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS tester_access (
+      id BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      campaign_id INTEGER NOT NULL REFERENCES tester_campaigns(id) ON DELETE CASCADE,
+      activated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      expires_at TIMESTAMPTZ NOT NULL,
+      revoked_at TIMESTAMPTZ,
+      UNIQUE(user_id, campaign_id)
+    );
+    CREATE INDEX IF NOT EXISTS tester_access_expiry_idx ON tester_access(user_id, expires_at DESC);
     `);
   } finally {
     await client.query("SELECT pg_advisory_unlock(73291428615001)").catch(()=>{});
@@ -342,9 +362,14 @@ async function requireUser(req,res,next) {
   }
 }
 async function accountPlan(userId) {
-  const result=await pool.query("SELECT plan_code,expires_at FROM subscriptions WHERE user_id=$1 AND expires_at>NOW() ORDER BY expires_at DESC LIMIT 1",[userId]);
-  const plan=normalizePlanCode(result.rows[0]?.plan_code);
-  return {plan,expiresAt:result.rows[0]?.expires_at||null,limits:PLAN_ENTITLEMENTS[plan]};
+  const paid=await pool.query("SELECT plan_code,expires_at FROM subscriptions WHERE user_id=$1 AND expires_at>NOW() ORDER BY CASE plan_code WHEN 'business' THEN 2 WHEN 'pro' THEN 1 ELSE 0 END DESC,expires_at DESC LIMIT 1",[userId]);
+  if(paid.rowCount) {
+    const plan=normalizePlanCode(paid.rows[0].plan_code);
+    return {plan,expiresAt:paid.rows[0].expires_at,limits:PLAN_ENTITLEMENTS[plan],tester:false};
+  }
+  const grant=await pool.query("SELECT expires_at FROM tester_access WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>NOW() ORDER BY expires_at DESC LIMIT 1",[userId]);
+  if(grant.rowCount) return {plan:"pro",expiresAt:grant.rows[0].expires_at,limits:PLAN_ENTITLEMENTS.pro,tester:true};
+  return {plan:"free",expiresAt:null,limits:PLAN_ENTITLEMENTS.free,tester:false};
 }
 function validPassword(value) {
   return typeof value === "string" && value.length >= 10 && value.length <= 128;
@@ -656,7 +681,7 @@ app.get("/api/account/data",rateLimit({ max: 60 }),requireUser,async(req,res)=>{
     // A PostgreSQL transaction client must execute queries sequentially.
     const products=await client.query("SELECT data FROM user_products WHERE user_id=$1 ORDER BY created_at",[req.user.id]);
     const history=await client.query("SELECT data FROM user_history WHERE user_id=$1 ORDER BY created_at",[req.user.id]);
-    const subscription=await client.query("SELECT plan_code,expires_at FROM subscriptions WHERE user_id=$1 AND expires_at>NOW() ORDER BY expires_at DESC LIMIT 1",[req.user.id]);
+    const entitlement=await accountPlan(req.user.id);
     const version=await client.query("SELECT version FROM user_data_versions WHERE user_id=$1",[req.user.id]);
     const tombstones=await client.query("SELECT record_id FROM user_data_tombstones WHERE user_id=$1",[req.user.id]);
     const migrateLegacyRows=(rows,namespace)=>rows.map(row=>{
@@ -668,8 +693,7 @@ app.get("/api/account/data",rateLimit({ max: 60 }),requireUser,async(req,res)=>{
     const historyRows=migrateLegacyRows(history.rows,"history");
     const deletedIds=tombstones.rows.map(row=>row.record_id);
     const deletedSet=new Set(deletedIds);
-    const planCode=normalizePlanCode(subscription.rows[0]?.plan_code);
-    const plan={plan:planCode,expiresAt:subscription.rows[0]?.expires_at||null,limits:PLAN_ENTITLEMENTS[planCode]};
+    const plan=entitlement;
     await client.query("COMMIT");
     res.setHeader("Cache-Control","no-store, private");
     res.json({products:productRows.filter(row=>!deletedSet.has(row.id)),history:historyRows.filter(row=>!deletedSet.has(row.id)),deletedIds,version:Number(version.rows[0].version),...plan});
@@ -957,6 +981,8 @@ app.get("/api/subscription/status", rateLimit({ max: 60 }), requireUser, async (
     res.status(500).json({ error: "Не удалось получить статус подписки." });
   }
 });
+
+registerTesterRoutes({ app, pool, requireUser, normalizePhone, ownerPhone: OWNER_PHONE, rateLimit, sameOrigin });
 
 async function verifyDbRoundTrip() {
   const client=await pool.connect();
