@@ -787,10 +787,18 @@ let authToken=localStorage.getItem('gpm_auth_token')||'';
 let paymentsReady=false,paymentConfigMessage='Проверяем настройки Robokassa…',subscriptionMessage='';
 async function apiRequest(path,options={}){
  const headers={...(options.body?{'Content-Type':'application/json'}:{}),...(authToken?{Authorization:'Bearer '+authToken}:{}),...(options.headers||{})};
- const response=await fetch(API_URL+path,{...options,headers,credentials:'include',cache:'no-store'});
- let data={};try{data=await response.json()}catch{}
- if(!response.ok){if(response.status===401&&authToken){authToken='';localStorage.removeItem('gpm_auth_token')}const error=new Error(data.error||'Ошибка запроса ('+response.status+').');error.status=response.status;error.code=data.code;throw error;}
- return data;
+ const controller=new AbortController();
+ const timeoutId=setTimeout(()=>controller.abort(),20000);
+ try{
+  const response=await fetch(API_URL+path,{...options,headers,credentials:'include',cache:'no-store',signal:controller.signal});
+  let data={};try{data=await response.json()}catch{}
+  if(!response.ok){if(response.status===401&&authToken){authToken='';localStorage.removeItem('gpm_auth_token')}const error=new Error(data.error||'Ошибка запроса ('+response.status+').');error.status=response.status;error.code=data.code;throw error;}
+  return data;
+ }catch(error){
+  if(error?.name==='AbortError')throw new Error('Сервер не ответил за 20 секунд. Проверь соединение и повтори попытку.');
+  if(error instanceof TypeError)throw new Error('Не удалось связаться с сервером. Проверь интернет-соединение и повтори попытку.');
+  throw error;
+ }finally{clearTimeout(timeoutId)}
 }
 function setAccountStatus(message,warn=false){
  accountStatus.textContent=message;accountStatus.className='accountStatus'+(warn?' warn':'');
