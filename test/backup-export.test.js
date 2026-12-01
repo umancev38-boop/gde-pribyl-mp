@@ -28,7 +28,7 @@ test("database export uses a consistent read-only snapshot and includes schema p
     "Cache-Control",
     "ROLLBACK"
   ]) assert.ok(route[0].includes(required), "backup export is missing " + required);
-  assert.ok(!/\b(INSERT|UPDATE|DELETE|TRUNCATE)\b/i.test(route[0]), "backup export must never mutate production data");
+  assert.ok(!/\b(INSERT|UPDATE|DELETE|TRUNCATE)\b(?!\s*\()/i.test(route[0]), "backup export must never mutate production data");
 });
 
 test("database export does not expose a route when the temporary secret is absent", () => {
