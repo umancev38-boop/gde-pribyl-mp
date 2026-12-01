@@ -85,6 +85,85 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
  input,select{scroll-margin-block:100px}
 }
 
+
+/* Compact UI refinement: preserve every field and feature, reduce visual bulk. */
+:root{--panel-gap:14px}
+body{line-height:1.42}
+header{padding-top:13px;padding-bottom:13px}
+.brand{font-size:17px}
+main{margin-top:22px}
+.hero{margin-bottom:16px}
+.hero h1{font-size:clamp(26px,4.5vw,36px);margin-bottom:7px}
+.hero p{font-size:14px}
+.layout{gap:14px}
+.panel{padding:18px;border-radius:15px}
+h2{font-size:17px;margin-bottom:12px}
+.fields{gap:10px}
+.field{gap:4px}
+label{line-height:1.3}
+input,select{padding:9px 11px;border-radius:9px}
+.result{padding:16px;margin-bottom:10px}
+.profit{font-size:32px}
+.metrics{gap:8px}
+.metric{padding:10px}
+.metric strong{font-size:16px}
+.breakdown{margin-top:12px}
+.line{padding:7px 0;font-size:13px}
+.note{margin-top:12px;padding:10px 12px}
+.actions{gap:8px;margin-top:12px}
+button,.fileButton{padding:9px 12px}
+.accountPanel,.pricing{margin-top:14px;margin-bottom:14px}
+.recordsIntro,.pricingIntro,.tariffIntro{margin-top:-4px;margin-bottom:11px}
+.accountGrid{gap:9px}
+.accountActions{gap:7px;margin-top:9px}
+.accountMeta{font-size:12px;margin:6px 0}
+.authStateBadge{padding:9px 12px;margin:9px 0 11px;font-size:14px}
+.ownerPanel{padding:11px;margin-top:10px}
+.ownerGrid{gap:7px;margin:9px 0}
+.ownerMetric{padding:8px}
+.ownerMetric strong{font-size:18px}
+.serviceDescription{padding:11px;margin-bottom:11px}
+.serviceDescription p{font-size:12px;line-height:1.4;margin:4px 0}
+.priceGrid{gap:9px}
+.priceCard{padding:12px;border-radius:12px}
+.priceCard h3{font-size:15px}
+.priceValue{font-size:22px}
+.priceCard p,.priceCard li{font-size:12px;line-height:1.4}
+.priceCard ul{padding-left:17px;margin:7px 0}
+.priceCard li{margin:3px 0}
+.priceNote{font-size:11px;margin-top:8px}
+.tariffPanel{margin-top:14px}
+.tariffGrid{gap:10px}
+.tariffStatus{margin:9px 0;padding:9px 11px}
+.tariffData{margin-top:10px;padding-top:10px}
+.records{margin-top:14px}
+.recordsGrid{gap:14px}
+.record{padding:9px 10px}
+.insightItem{padding:8px 10px;margin:6px 0}
+footer{margin:16px auto 26px}
+@media(min-width:560px) and (max-width:760px){
+ .priceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .priceCard:last-child{grid-column:1/-1}
+ .layout{grid-template-columns:minmax(0,1fr)}
+}
+@media(min-width:390px) and (max-width:480px){
+ .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .field.full{grid-column:1/-1}
+ .panel{padding:13px}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .priceCard{padding:11px}
+}
+@media(max-width:389px){
+ .panel{padding:13px}
+ .hero h1{font-size:27px}
+}
+@media(max-width:760px){
+ header{gap:8px}
+ main{margin-top:16px}
+ .layout{gap:12px}
+ .panel{box-shadow:0 4px 18px #14233308}
+}
+
 </style>
 </head>
 <body>
