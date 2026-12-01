@@ -136,4 +136,10 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
   else init();
+  let attempts = 0;
+  const authRetry = setInterval(() => {
+    attempts += 1;
+    if (document.getElementById("testerActivation") || attempts >= 120) { clearInterval(authRetry); return; }
+    init();
+  }, 1500);
 })();
