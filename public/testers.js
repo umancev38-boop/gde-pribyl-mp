@@ -32,11 +32,15 @@
   document.head.append(styles);
 
   async function init() {
-    if (!token()) return;
+    // DOMContentLoaded and the delayed-login retry can fire together.
+    // Allow only one request/initializer and never insert a second panel.
+    if (!token() || window.__gpmTesterInitRunning || document.getElementById("testerActivation")) return;
+    window.__gpmTesterInitRunning = true;
     let me;
-    try { me = await request("/api/auth/me"); } catch { return; }
+    try { me = await request("/api/auth/me"); }
+    catch { window.__gpmTesterInitRunning = false; return; }
     const account = document.getElementById("accountPanel");
-    if (!account) return;
+    if (!account) { window.__gpmTesterInitRunning = false; return; }
 
     const activation = el("section", { className: "panel testerBox", id: "testerActivation" });
     activation.append(el("h3", {}, "Доступ для тестировщиков"));
@@ -62,6 +66,7 @@
       controls.append(input, button); activation.append(controls, status);
     }
     account.insertAdjacentElement("afterend", activation);
+    window.__gpmTesterInitRunning = false;
 
     if (!me.user?.isOwner) return;
     const owner = document.getElementById("ownerPanel");
