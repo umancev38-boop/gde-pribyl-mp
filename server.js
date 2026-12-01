@@ -763,6 +763,10 @@ app.put("/api/account/data",rateLimit({ max: 20 }),requireUser,sameOrigin,async(
 });
 
 
+app.get("/testers.js", (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.type("application/javascript").sendFile(path.join(ROOT_DIR, "public", "testers.js"));
+});
 app.get("/", (_req, res) => res.sendFile(path.join(ROOT_DIR, "index.html")));
 app.get("/legal.html", (_req, res) => res.sendFile(path.join(ROOT_DIR, "legal.html")));
 
