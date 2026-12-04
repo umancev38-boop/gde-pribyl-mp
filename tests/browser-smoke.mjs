@@ -70,6 +70,12 @@ async function inspectViewport(browser, viewport, label, mobile = false) {
   await page.locator('#smsPhone').fill('+79991234567');
   await page.locator('#smsCode').fill('TestPassword123');
   assert.equal(await page.locator('#verifySmsCode').isEnabled(), true, `${label}: phone + password enable login button`);
+
+  await page.locator('[data-pay-plan="pro"]').click();
+  await page.waitForFunction(() => document.querySelector('#paymentStatus')?.textContent.includes('Сначала войди'));
+  await page.locator('[data-pay-plan="business"]').click();
+  await page.waitForFunction(() => document.querySelector('#paymentStatus')?.textContent.includes('Сначала войди'));
+
   assert.deepEqual(pageErrors, [], `${label}: uncaught browser errors`);
   await context.close();
 }
