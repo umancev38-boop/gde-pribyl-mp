@@ -1114,6 +1114,40 @@ if(paymentReturn==='return'){
 }
 // iPhone: страница остаётся обычным сайтом; добавление на экран «Домой» даёт быстрый запуск, но не синхронизирует данные между устройствами.
 </script>
+<script id="marketplace-theme-controller-v2">
+/* Independent marketplace theme controller: does not depend on the main app script. */
+(function(){
+  const select=document.getElementById('market');
+  if(!select)return;
+  const palettes={
+    Wildberries:{bg:'#f7eff9',navy:'#68206f',brand:'#c135a8',strong:'#96247f',soft:'#f5e3f4',line:'#ead7ed',white:'#fffaff',muted:'#755d79',ring:'#c135a83d',meta:'#c135a8'},
+    Ozon:{bg:'#edf4ff',navy:'#0047a8',brand:'#005bce',strong:'#00449e',soft:'#e0edff',line:'#d3e2f6',white:'#fbfdff',muted:'#536d8d',ring:'#005bce3d',meta:'#005bce'}
+  };
+  function apply(){
+    const name=select.value==='Ozon'?'Ozon':'Wildberries';
+    const p=palettes[name],body=document.body;
+    body.dataset.market=name;
+    Object.entries({bg:p.bg,navy:p.navy,brand:p.brand,'brand-strong':p.strong,'brand-soft':p.soft,line:p.line,white:p.white,muted:p.muted,'brand-ring':p.ring}).forEach(([key,value])=>body.style.setProperty('--'+key,value));
+    body.style.backgroundColor=p.bg;
+    body.style.color='#142333';
+    const header=document.querySelector('header');
+    if(header)header.style.backgroundColor=p.navy;
+    document.querySelectorAll('.result').forEach(node=>node.style.backgroundColor=p.navy);
+    document.querySelectorAll('.panel').forEach(node=>{node.style.backgroundColor=p.white;node.style.borderColor=p.line;});
+    document.querySelectorAll('.metric').forEach(node=>{node.style.backgroundColor=p.soft;node.style.border='1px solid '+p.line;});
+    document.querySelectorAll('button:not(.secondary)').forEach(node=>node.style.backgroundColor=p.brand);
+    document.querySelectorAll('button.secondary').forEach(node=>{node.style.backgroundColor=p.soft;node.style.color=p.strong;node.style.border='1px solid '+p.line;});
+    select.style.backgroundColor=p.soft;
+    select.style.color=p.strong;
+    select.style.borderColor=p.brand;
+    const meta=document.querySelector('meta[name="theme-color"]');
+    if(meta)meta.setAttribute('content',p.meta);
+  }
+  select.addEventListener('change',apply);
+  select.addEventListener('input',apply);
+  apply();
+})();
+</script>
 <script src="/testers.js?v=2" defer></script>
 </body>
 </html>
