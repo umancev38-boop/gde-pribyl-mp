@@ -86,88 +86,56 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
 }
 
 
-/* Compact UI refinement: preserve every field and feature, reduce visual bulk. */
-:root{--panel-gap:14px}
-body{line-height:1.42}
-header{padding-top:13px;padding-bottom:13px}
-.brand{font-size:17px}
-main{margin-top:22px}
-.hero{margin-bottom:16px}
-.hero h1{font-size:clamp(26px,4.5vw,36px);margin-bottom:7px}
-.hero p{font-size:14px}
-.layout{gap:14px}
-.panel{padding:18px;border-radius:15px}
-h2{font-size:17px;margin-bottom:12px}
-.fields{gap:10px}
-.field{gap:4px}
-label{line-height:1.3}
-input,select{padding:9px 11px;border-radius:9px}
-.result{padding:16px;margin-bottom:10px}
-.profit{font-size:32px}
-.metrics{gap:8px}
-.metric{padding:10px}
-.metric strong{font-size:16px}
-.breakdown{margin-top:12px}
-.line{padding:7px 0;font-size:13px}
-.note{margin-top:12px;padding:10px 12px}
-.actions{gap:8px;margin-top:12px}
-button,.fileButton{padding:9px 12px}
-.accountPanel,.pricing{margin-top:14px;margin-bottom:14px}
-.recordsIntro,.pricingIntro,.tariffIntro{margin-top:-4px;margin-bottom:11px}
-.accountGrid{gap:9px}
-.accountActions{gap:7px;margin-top:9px}
-.accountMeta{font-size:12px;margin:6px 0}
-.authStateBadge{padding:9px 12px;margin:9px 0 11px;font-size:14px}
-.ownerPanel{padding:11px;margin-top:10px}
-.ownerGrid{gap:7px;margin:9px 0}
-.ownerMetric{padding:8px}
-.ownerMetric strong{font-size:18px}
-.serviceDescription{padding:11px;margin-bottom:11px}
-.serviceDescription p{font-size:12px;line-height:1.4;margin:4px 0}
-.priceGrid{gap:9px}
-.priceCard{padding:12px;border-radius:12px}
-.priceCard h3{font-size:15px}
-.priceValue{font-size:22px}
-.priceCard p,.priceCard li{font-size:12px;line-height:1.4}
-.priceCard ul{padding-left:17px;margin:7px 0}
-.priceCard li{margin:3px 0}
-.priceNote{font-size:11px;margin-top:8px}
-.tariffPanel{margin-top:14px}
-.tariffGrid{gap:10px}
-.tariffStatus{margin:9px 0;padding:9px 11px}
-.tariffData{margin-top:10px;padding-top:10px}
-.records{margin-top:14px}
-.recordsGrid{gap:14px}
-.record{padding:9px 10px}
-.insightItem{padding:8px 10px;margin:6px 0}
-footer{margin:16px auto 26px}
-@media(min-width:560px) and (max-width:760px){
- .priceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .priceCard:last-child{grid-column:1/-1}
- .layout{grid-template-columns:minmax(0,1fr)}
+/* Marketplace brand themes: visual-only; calculator values and formulas stay unchanged. */
+:root{--brand:#b52a9b;--brand-strong:#9e2188;--brand-soft:#f8eafa;--brand-ring:#b52a9b24}
+body[data-market="Wildberries"]{--bg:#faf5fa;--brand:#c135a8;--brand-strong:#a92791;--brand-soft:#f8eafa;--brand-ring:#c135a824}
+body[data-market="Ozon"]{--bg:#f2f7ff;--brand:#005bce;--brand-strong:#004bb0;--brand-soft:#e8f1ff;--brand-ring:#005bce24}
+body{transition:background-color .22s ease}
+header .brand span{color:var(--brand)}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}
+button{background:var(--brand);transition:background-color .18s ease,box-shadow .18s ease}
+button:hover:not(:disabled){background:var(--brand-strong)}
+button.auth-ready{background:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}
+#market{border:2px solid var(--brand);background-color:var(--brand-soft);font-weight:750;color:var(--brand-strong)}
+
+/* Strong, unmistakable marketplace themes */
+/* Marketplace selector stays visible in the top-right header */
+header{align-items:center}
+.headerControls{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.headerControls label{color:#fff;font-size:13px;font-weight:750;white-space:nowrap}
+#market{width:auto;min-width:150px;max-width:210px;margin:0;padding:10px 36px 10px 12px;border:2px solid var(--brand);border-radius:11px;background:var(--brand-soft);color:var(--brand-strong);font-weight:800}
+@media(max-width:480px){
+ header{flex-direction:row;align-items:center;gap:10px}
+ .headerControls{flex-direction:column;align-items:flex-end;gap:4px}
+ .headerControls label{font-size:11px}
+ #market{min-width:132px;max-width:145px;padding:8px 26px 8px 9px;font-size:14px}
+ .brand{font-size:15px}
+ .tag{font-size:11px}
 }
-@media(min-width:390px) and (max-width:480px){
- .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
- .field.full{grid-column:1/-1}
- .panel{padding:13px}
- .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
- .priceCard{padding:11px}
+
+body[data-market="Wildberries"]{
+ --bg:#f7eff9;--navy:#68206f;--line:#ead7ed;--white:#fffaff;
+ --muted:#755d79;--brand:#c135a8;--brand-strong:#96247f;--brand-soft:#f5e3f4;--brand-ring:#c135a83d;
 }
-@media(max-width:389px){
- .panel{padding:13px}
- .hero h1{font-size:27px}
+body[data-market="Ozon"]{
+ --bg:#edf4ff;--navy:#0047a8;--line:#d3e2f6;--white:#fbfdff;
+ --muted:#536d8d;--brand:#005bce;--brand-strong:#00449e;--brand-soft:#e0edff;--brand-ring:#005bce3d;
 }
-@media(max-width:760px){
- header{gap:8px}
- main{margin-top:16px}
- .layout{gap:12px}
- .panel{box-shadow:0 4px 18px #14233308}
-}
+body[data-market] header{background:var(--navy)}
+body[data-market] .result{background:var(--navy)}
+body[data-market] .panel{background:var(--white);border-color:var(--line);box-shadow:0 8px 30px var(--brand-ring)}
+body[data-market] .metric{background:var(--brand-soft);border:1px solid var(--line)}
+body[data-market] input,body[data-market] select,body[data-market] textarea{border-color:var(--line)}
+body[data-market] button{background:var(--brand)}
+body[data-market] button.secondary{background:var(--brand-soft);color:var(--brand-strong);border:1px solid var(--line)}
+body[data-market] .note{border-color:var(--line)}
+body[data-market] .legalLinks a{color:var(--brand-strong)}
+
 
 </style>
 </head>
 <body>
-<header><div><div class="brand">ГДЕ ПРИБЫЛЬ <span>МП</span> (МАРКЕТПЛЕЙСОВ)</div><div class="tag">Инструмент продавца маркетплейсов</div></div><div class="tag">Калькулятор прибыли</div></header>
+<header><div><div class="brand">ГДЕ ПРИБЫЛЬ <span>МП</span> (МАРКЕТПЛЕЙСОВ)</div><div class="tag">Инструмент продавца маркетплейсов</div></div><div class="headerControls"><label for="market">Твоя площадка</label><select id="market" aria-label="Выбери маркетплейс"><option>Wildberries</option><option>Ozon</option></select></div></header>
 <main>
 <section class="hero"><h1>Считай прибыль,<br>а не только оборот.</h1><p>Введи цену, закупку и расходы. Калькулятор покажет расчётную прибыль с одной продажи и маржинальность по введённым данным.</p></section>
 <section class="panel accountPanel" id="accountPanel" aria-labelledby="accountTitle">
@@ -240,7 +208,7 @@ footer{margin:16px auto 26px}
 <section class="panel">
 <h2>Параметры товара</h2>
 <div class="fields">
-<div class="field full"><label for="market">Площадка</label><select id="market"><option>Wildberries</option><option>Ozon</option></select></div>
+
 <div class="field"><label for="price">Цена продажи, ₽</label><input id="price" type="number" min="0" step="0.01" value="2490"></div>
 <div class="field"><label for="cost">Закупка товара, ₽</label><input id="cost" type="number" min="0" step="0.01" value="800"></div>
 <div class="field"><label for="commission">Комиссия площадки, % (введи свою ставку)</label><input id="commission" type="number" min="0" max="100" step="0.1" value="15"></div>
@@ -426,6 +394,15 @@ const writeStore=(key,value)=>{
  try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){alert('Не удалось сохранить данные. Проверь свободное место и настройки браузера.');return false}
 };
 const el=id=>document.getElementById(id);
+function applyMarketplaceTheme(){
+ const market=el('market')?.value==='Ozon'?'Ozon':'Wildberries';
+ document.body.dataset.market=market;
+ const themeColor=market==='Ozon'?'#005bce':'#c135a8';
+ const meta=document.querySelector('meta[name="theme-color"]');
+ if(meta)meta.setAttribute('content',themeColor);
+}
+el('market').addEventListener('change',applyMarketplaceTheme);
+applyMarketplaceTheme();
 const num=id=>Math.max(0,Number(el(id).value)||0);
 const money=n=>n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
 const show=n=>Number.isFinite(n)?money(n):'—';
@@ -787,18 +764,10 @@ let authToken=localStorage.getItem('gpm_auth_token')||'';
 let paymentsReady=false,paymentConfigMessage='Проверяем настройки Robokassa…',subscriptionMessage='';
 async function apiRequest(path,options={}){
  const headers={...(options.body?{'Content-Type':'application/json'}:{}),...(authToken?{Authorization:'Bearer '+authToken}:{}),...(options.headers||{})};
- const controller=new AbortController();
- const timeoutId=setTimeout(()=>controller.abort(),20000);
- try{
-  const response=await fetch(API_URL+path,{...options,headers,credentials:'include',cache:'no-store',signal:controller.signal});
-  let data={};try{data=await response.json()}catch{}
-  if(!response.ok){if(response.status===401&&authToken){authToken='';localStorage.removeItem('gpm_auth_token')}const error=new Error(data.error||'Ошибка запроса ('+response.status+').');error.status=response.status;error.code=data.code;throw error;}
-  return data;
- }catch(error){
-  if(error?.name==='AbortError')throw new Error('Сервер не ответил за 20 секунд. Проверь соединение и повтори попытку.');
-  if(error instanceof TypeError)throw new Error('Не удалось связаться с сервером. Проверь интернет-соединение и повтори попытку.');
-  throw error;
- }finally{clearTimeout(timeoutId)}
+ const response=await fetch(API_URL+path,{...options,headers,credentials:'include',cache:'no-store'});
+ let data={};try{data=await response.json()}catch{}
+ if(!response.ok){if(response.status===401&&authToken){authToken='';localStorage.removeItem('gpm_auth_token')}const error=new Error(data.error||'Ошибка запроса ('+response.status+').');error.status=response.status;error.code=data.code;throw error;}
+ return data;
 }
 function setAccountStatus(message,warn=false){
  accountStatus.textContent=message;accountStatus.className='accountStatus'+(warn?' warn':'');
@@ -1144,6 +1113,40 @@ if(paymentReturn==='return'){
  },2500);
 }
 // iPhone: страница остаётся обычным сайтом; добавление на экран «Домой» даёт быстрый запуск, но не синхронизирует данные между устройствами.
+</script>
+<script id="marketplace-theme-controller-v2">
+/* Independent marketplace theme controller: does not depend on the main app script. */
+(function(){
+  const select=document.getElementById('market');
+  if(!select)return;
+  const palettes={
+    Wildberries:{bg:'#f7eff9',navy:'#68206f',brand:'#c135a8',strong:'#96247f',soft:'#f5e3f4',line:'#ead7ed',white:'#fffaff',muted:'#755d79',ring:'#c135a83d',meta:'#c135a8'},
+    Ozon:{bg:'#edf4ff',navy:'#0047a8',brand:'#005bce',strong:'#00449e',soft:'#e0edff',line:'#d3e2f6',white:'#fbfdff',muted:'#536d8d',ring:'#005bce3d',meta:'#005bce'}
+  };
+  function apply(){
+    const name=select.value==='Ozon'?'Ozon':'Wildberries';
+    const p=palettes[name],body=document.body;
+    body.dataset.market=name;
+    Object.entries({bg:p.bg,navy:p.navy,brand:p.brand,'brand-strong':p.strong,'brand-soft':p.soft,line:p.line,white:p.white,muted:p.muted,'brand-ring':p.ring}).forEach(([key,value])=>body.style.setProperty('--'+key,value));
+    body.style.backgroundColor=p.bg;
+    body.style.color='#142333';
+    const header=document.querySelector('header');
+    if(header)header.style.backgroundColor=p.navy;
+    document.querySelectorAll('.result').forEach(node=>node.style.backgroundColor=p.navy);
+    document.querySelectorAll('.panel').forEach(node=>{node.style.backgroundColor=p.white;node.style.borderColor=p.line;});
+    document.querySelectorAll('.metric').forEach(node=>{node.style.backgroundColor=p.soft;node.style.border='1px solid '+p.line;});
+    document.querySelectorAll('button:not(.secondary)').forEach(node=>node.style.backgroundColor=p.brand);
+    document.querySelectorAll('button.secondary').forEach(node=>{node.style.backgroundColor=p.soft;node.style.color=p.strong;node.style.border='1px solid '+p.line;});
+    select.style.backgroundColor=p.soft;
+    select.style.color=p.strong;
+    select.style.borderColor=p.brand;
+    const meta=document.querySelector('meta[name="theme-color"]');
+    if(meta)meta.setAttribute('content',p.meta);
+  }
+  select.addEventListener('change',apply);
+  select.addEventListener('input',apply);
+  apply();
+})();
 </script>
 <script src="/testers.js?v=2" defer></script>
 </body>
