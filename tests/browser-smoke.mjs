@@ -88,9 +88,13 @@ async function inspectViewport(browser, viewport, label, mobile = false) {
   assert.equal(await page.locator('#verifySmsCode').isEnabled(), true, `${label}: phone + password enable login button`);
 
   await page.locator('[data-pay-plan="pro"]').click();
-  await page.waitForFunction(() => document.querySelector('#paymentStatus')?.textContent.includes('Сначала войди'));
+  await page.waitForFunction(() => document.querySelector('#paymentStatus')?.textContent.includes('сначала войди в аккаунт'));
   await page.locator('[data-pay-plan="business"]').click();
-  await page.waitForFunction(() => document.querySelector('#paymentStatus')?.textContent.includes('Сначала войди'));
+  await page.waitForFunction(() => document.querySelector('#paymentStatus')?.textContent.includes('сначала войди в аккаунт'));
+  assert.equal(await page.locator('#paymentStatus').isVisible(), true, `${label}: checkout feedback is visible`);
+  assert.equal(await page.locator('#paymentStatus').evaluate(el => el.classList.contains('is-error')), true, `${label}: logged-out checkout shows visible error state`);
+  assert.equal(await page.locator('[data-pay-plan="pro"]').isEnabled(), true, `${label}: PRO button is restored after validation`);
+  assert.equal(await page.locator('[data-pay-plan="business"]').isEnabled(), true, `${label}: BUSINESS button is restored after validation`);
 
   assert.deepEqual(pageErrors, [], `${label}: uncaught browser errors`);
   await context.close();
