@@ -87,6 +87,8 @@ test("Robokassa payment signature, callback, replay and subscription lifecycle",
     assert.equal(paymentParams.OutSum, "499.00");
     assert.equal(paymentParams.IsTest, "1");
     const receipt = paymentParams.Receipt;
+    assert.ok(receipt.includes("+"), "Receipt spaces must use form encoding (+), not %20");
+    assert.ok(!receipt.includes("%20"), "Receipt must not use encodeURIComponent space encoding");
     const shp = "Shp_user=" + paymentParams.Shp_user;
     const expectedPaymentSignature = signature([
       merchant, paymentParams.OutSum, paymentParams.InvId, receipt, password1, shp
