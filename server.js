@@ -819,7 +819,7 @@ app.post("/api/payments/create", rateLimit({ max: 8 }), requireUser, sameOrigin,
     // Robokassa expects Receipt in application/x-www-form-urlencoded form:
     // spaces must be encoded as "+" (not "%20"). Use the exact same value
     // both in the request and in SignatureValue.
-    const encodedReceipt = new URLSearchParams({ receipt: receiptJson }).get("receipt");
+    const encodedReceipt = new URLSearchParams({ receipt: receiptJson }).toString().slice("receipt=".length);
     const params = {
       MerchantLogin: MERCHANT_LOGIN,
       OutSum: amount,
