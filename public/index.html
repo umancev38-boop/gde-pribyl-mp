@@ -812,14 +812,14 @@ function parseDelimited(text,delimiter){
   if(ch==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;continue}
   if(ch==='"'){quoted=!quoted;continue}
   if(ch===delimiter&&!quoted){row.push(cell.trim());cell='';continue}
-  if((ch==='\\n'||ch==='\\r')&&!quoted){if(ch==='\\r'&&text[i+1]==='\\n')i++;row.push(cell.trim());cell='';if(row.some(v=>v!==''))rows.push(row);row=[];continue}
+  if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell.trim());cell='';if(row.some(v=>v!==''))rows.push(row);row=[];continue}
   cell+=ch;
  }
  row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);
  if(quoted)throw new Error('В файле есть незакрытая кавычка. Проверь CSV.');
  return rows;
 }
-function normalizeBulkHeader(value){return String(value||'').replace(/^\\uFEFF/,'').trim().toLocaleLowerCase('ru-RU').replace(/[ё]/g,'е').replace(/[\\s_%-]+/g,'')}
+function normalizeBulkHeader(value){return String(value||'').replace(/^\uFEFF/,'').trim().toLocaleLowerCase('ru-RU').replace(/[ё]/g,'е').replace(/[\s_%-]+/g,'')}
 const BULK_FIELDS={
  name:['название','товар','наименование','артикул','name','product'],
  market:['площадка','маркетплейс','market'],
@@ -840,7 +840,7 @@ const BULK_FIELDS={
  quantity:['количество','продаж','количествопродаж','quantity']
 };
 function parseBulkFile(text){
- const first=(text.split(/\\r?\\n/,1)[0]||'');
+ const first=(text.split(/\r?\n/,1)[0]||'');
  const delimiter=(first.split(';').length>first.split(',').length)?';':(first.split('\\t').length>first.split(',').length?'\\t':',');
  const rows=parseDelimited(text,delimiter);
  if(rows.length<2)throw new Error('В файле должна быть строка заголовков и хотя бы один товар.');
@@ -850,7 +850,7 @@ function parseBulkFile(text){
  const defaults={logistics:0,marketplaceAcquiring:0,marketplaceDelivery:0,ads:0,other:0,storage:0,packaging:0,returns:0,buyoutRate:100,returnCostPerNonBuyout:0,tax:0,quantity:1};
  return rows.slice(1).map((cells,i)=>{
   const get=field=>index[field]===undefined?defaults[field]:cells[index[field]];
-  const number=field=>{const raw=String(get(field)??'').replace(/\\s/g,'').replace(',','.');return raw===''?defaults[field]:Number(raw)};
+  const number=field=>{const raw=String(get(field)??'').replace(/\s/g,'').replace(',','.');return raw===''?defaults[field]:Number(raw)};
   const values={market:index.market===undefined?el('market').value:String(get('market')||el('market').value),...Object.fromEntries(Object.keys(defaults).map(field=>[field,number(field)]))};
   values.price=number('price');values.cost=number('cost');values.commission=number('commission');
   return {name:String(get('name')||'Товар '+(i+1)).trim(),values,rowNumber:i+2};
@@ -879,7 +879,7 @@ function bulkCsv(rows){
  const quote=x=>'"'+String(x??'').replace(/"/g,'""')+'"';
  const headers=['Название','Площадка','Цена','Закупка','Комиссия','Логистика','Эквайринг','Доставка','Реклама','Прочее','Хранение','Упаковка','Возвраты','Выкуп %','Расход на невыкуп','Налог','Количество','Прибыль / шт.','Маржа %','Безубыточная цена','Прибыль всего','Статус'];
  const lines=[headers,...rows.map(x=>[x.name,x.values.market,x.values.price,x.values.cost,x.values.commission,x.values.logistics,x.values.marketplaceAcquiring,x.values.marketplaceDelivery,x.values.ads,x.values.other,x.values.storage,x.values.packaging,x.values.returns,x.values.buyoutRate,x.values.returnCostPerNonBuyout,x.values.tax,x.values.quantity,x.valid?x.profit:'',x.valid?x.margin.toFixed(2):'',x.valid?x.breakeven:'',x.valid?x.total:'',x.valid?'OK':x.error])];
- return '\\ufeff'+lines.map(row=>row.map(quote).join(';')).join('\\r\\n');
+ return '\ufeff'+lines.map(row=>row.map(quote).join(';')).join('\r\n');
 }
 function downloadBulkCsv(rows,name){const blob=new Blob([bulkCsv(rows)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 el('bulkTemplate').addEventListener('click',()=>{const template=[{name:'Пример товара',values:{market:'Wildberries',price:1500,cost:600,commission:15,logistics:80,marketplaceAcquiring:0,marketplaceDelivery:0,ads:50,other:0,storage:10,packaging:20,returns:0,buyoutRate:90,returnCostPerNonBuyout:100,tax:6,quantity:10},valid:true,profit:0,margin:0,breakeven:0,total:0}];downloadBulkCsv(template,'gpm-template.csv')});
