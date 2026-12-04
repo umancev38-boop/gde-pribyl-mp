@@ -843,7 +843,7 @@ const BULK_FIELDS={
 };
 function parseBulkFile(text){
  const first=(text.split(/\r?\n/,1)[0]||'');
- const delimiter=(first.split(';').length>first.split(',').length)?';':(first.split('\\t').length>first.split(',').length?'\\t':',');
+ const delimiter=(first.split(';').length>first.split(',').length)?';':(first.split('\t').length>first.split(',').length?'\t':',');
  const rows=parseDelimited(text,delimiter);
  if(rows.length<2)throw new Error('В файле должна быть строка заголовков и хотя бы один товар.');
  const headers=rows[0].map(normalizeBulkHeader),index={};
