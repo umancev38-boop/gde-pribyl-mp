@@ -45,7 +45,8 @@ footer{max-width:1080px;margin:22px auto 40px;padding:0 18px;color:#82909c;font-
 .bulkTool{margin-top:20px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.bulkTool h3{margin:0 0 8px}.bulkActions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:12px}.bulkActions input{max-width:100%;min-width:220px;flex:1}.bulkActions button{margin:0}.bulkTool .hint{margin:7px 0}.bulkTool table{min-width:760px}.bulkStatusError{color:#b42318}.bulkStatusSuccess{color:#168653}
 .expenseChart{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--white)}.expenseChart h3{margin:0 0 12px;font-size:15px}.expenseBarList{display:grid;gap:11px}.expenseBarItem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;font-size:12px}.expenseBarItem strong{font-size:12px;font-variant-numeric:tabular-nums}.expenseBarTrack{grid-column:1/-1;height:9px;border-radius:20px;background:var(--brand-soft);overflow:hidden}.expenseBarFill{height:100%;border-radius:20px;background:var(--brand);transition:width .2s ease}.expenseBarItem span{color:var(--muted)}
 .portfolioTable{width:100%;border-collapse:collapse;font-size:13px}.portfolioTable th,.portfolioTable td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.portfolioTable th{color:var(--muted);font-weight:700}.portfolioTableWrap{overflow-x:auto}.insightItem{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0;font-size:13px}.insightItem strong{display:block;margin-bottom:3px}.insightItem.warn{background:#fff8e8;border-color:#f2e3bd}.insightItem.good{background:#f2f7f4;border-color:#dcebe1}
-textarea{width:100%;border:1px solid #d6e0e7;border-radius:10px;padding:12px 13px;font:inherit;color:var(--ink);background:white;min-height:110px;resize:vertical}.accountPanel{margin:20px 0}.accountGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.accountActions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.accountMeta{font-size:13px;color:var(--muted);margin:8px 0}.accountStatus{font-size:13px;min-height:20px;margin-top:10px;color:var(--green)}.accountStatus.warn{color:#8a5b0b}
+textarea{width:100%;border:1px solid #d6e0e7;border-radius:10px;padding:12px 13px;font:inherit;color:var(--ink);background:white;min-height:110px;resize:vertical}.accountPanel{margin:20px 0}.accountGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.accountActions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.sellerOverview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.sellerMetric{display:grid;gap:5px;min-width:0}.sellerMetric span{font-size:12px;color:var(--muted)}.sellerMetric strong{font-size:14px;overflow-wrap:anywhere}.sellerOverviewActions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}.sellerOverviewActions button{margin:0}@media(max-width:640px){.sellerOverview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.accountMeta{font-size:13px;color:var(--muted);margin:8px 0}.accountStatus{font-size:13px;min-height:20px;margin-top:10px;color:var(--green)}.accountStatus.warn{color:#8a5b0b}
 .authStateBadge{display:flex;align-items:center;gap:10px;padding:13px 15px;margin:12px 0 16px;border:1px solid #e3c9c9;border-radius:12px;background:#fff7f7;color:#8b3434;font-size:15px;font-weight:700}.authStateBadge::before{content:'';width:11px;height:11px;flex:0 0 11px;border-radius:50%;background:#c64b4b;box-shadow:0 0 0 4px #f4dddd}.authStateBadge.is-in{border-color:#b9dfc9;background:#f0faf4;color:#137a49}.authStateBadge.is-in::before{background:#15945b;box-shadow:0 0 0 4px #d5efdf}.accountStatus{padding:10px 12px;border-radius:9px;background:#f1f7f3;font-size:14px;line-height:1.45}.accountStatus.warn{background:#fff7e8;color:#8a5b0b}.accountMeta.is-in{padding:11px 13px;border:1px solid #b9dfc9;border-radius:10px;background:#f0faf4;color:#137a49;font-weight:600}
 .ownerPanel{margin-top:14px;padding:14px;border:1px solid #cfe5d8;border-radius:12px;background:#f5faf7}.ownerGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}.ownerMetric{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px}.ownerMetric span{display:block;color:var(--muted);font-size:12px}.ownerMetric strong{font-size:20px}@media(max-width:600px){.ownerGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.accountGrid{grid-template-columns:1fr}}
 
@@ -180,6 +181,7 @@ body[data-market] .legalLinks a{color:var(--brand-strong)}
 </div>
 <div class="accountActions"><button id="logoutAccount" type="button" class="secondary" hidden>Выйти</button><button id="syncAccount" type="button" class="secondary" hidden>Синхронизировать данные</button></div>
 <p id="accountMeta" class="accountMeta">Не выполнен вход. Локальные данные остаются на этом устройстве.</p>
+<div id="sellerOverview" class="sellerOverview" hidden><div class="sellerMetric"><span>Тариф</span><strong id="sellerPlan">FREE</strong></div><div class="sellerMetric"><span>Сохранённые товары</span><strong id="sellerProducts">0 / 5</strong></div><div class="sellerMetric"><span>История расчётов</span><strong id="sellerHistory">0 / 20</strong></div><div class="sellerMetric"><span>Последняя активность</span><strong id="sellerActivity">—</strong></div><div class="sellerOverviewActions"><button type="button" class="secondary" id="sellerGoCalc">Перейти к калькулятору</button><button type="button" class="secondary" id="sellerGoRecords">Мои товары и расчёты</button></div></div>
 <div id="ownerPanel" class="ownerPanel" hidden><h3 style="margin:0 0 6px">Панель владельца</h3><p class="accountMeta">Защищённая сводка проекта. Доступна только аккаунту владельца.</p><div class="ownerGrid"><div class="ownerMetric"><span>Аккаунты всего</span><strong id="ownerUsers">—</strong></div><div class="ownerMetric"><span>Новые аккаунты · 30 дней</span><strong id="ownerNewUsers">—</strong></div><div class="ownerMetric"><span>Платежи всего</span><strong id="ownerPayments">—</strong></div><div class="ownerMetric"><span>Оплачено</span><strong id="ownerPaid">—</strong></div><div class="ownerMetric"><span>Ожидают оплаты</span><strong id="ownerPending">—</strong></div><div class="ownerMetric"><span>Выручка по оплаченным платежам</span><strong id="ownerRevenue">—</strong></div><div class="ownerMetric"><span>Активные подписки</span><strong id="ownerSubscriptions">—</strong></div><div class="ownerMetric"><span>Подписки по тарифам</span><strong id="ownerPlans">—</strong></div></div><div class="accountActions"><button id="refreshOwnerOverview" type="button" class="secondary">Обновить сводку</button></div><p id="ownerStatus" class="accountStatus" role="status" aria-live="polite"></p></div>
 <div id="accountStatus" class="accountStatus" role="status" aria-live="polite"></div>
 </section>
@@ -481,7 +483,7 @@ function renderRecords(){
  const hq=(el('historySearch')?.value||'').trim().toLocaleLowerCase('ru-RU');
  const pm=products.filter(x=>[x.name,x.market,x.price,x.profit,x.margin,x.quantity,x.total].join(' ').toLocaleLowerCase('ru-RU').includes(pq));
  const hm=history.filter(x=>[x.market,x.price,x.profit,x.margin,x.quantity,x.total,x.savedAt?new Date(x.savedAt).toLocaleString('ru-RU'):''].join(' ').toLocaleLowerCase('ru-RU').includes(hq));
- el('productsCount').textContent=String(products.length);el('historyCount').textContent=String(history.length);
+ el('productsCount').textContent=String(products.length);el('historyCount').textContent=String(history.length);renderSellerOverview();
  productRoot.replaceChildren();historyRoot.replaceChildren();
  if(!products.length)productRoot.innerHTML='<p class="empty">Пока нет сохранённых товаров.</p>';
  else if(!pm.length)productRoot.innerHTML='<p class="empty">По этому запросу товары не найдены.</p>';
@@ -914,7 +916,21 @@ async function apiRequest(path,options={}){
 function setAccountStatus(message,warn=false){
  accountStatus.textContent=message;accountStatus.className='accountStatus'+(warn?' warn':'');
 }
+function renderSellerOverview(){
+ const panel=el('sellerOverview');const signedIn=Boolean(accountUser);
+ panel.hidden=!signedIn;if(!signedIn)return;
+ const products=readStore(PRODUCT_KEY),history=readStore(HISTORY_KEY);
+ const limits=accountLimits||PLAN_LIMITS[currentPlan]||PLAN_LIMITS.free;
+ el('sellerPlan').textContent=currentPlan.toUpperCase()+(accountUser?.isOwner?' · ВЛАДЕЛЕЦ':'');
+ el('sellerProducts').textContent=products.length.toLocaleString('ru-RU')+' / '+limits.products.toLocaleString('ru-RU');
+ el('sellerHistory').textContent=history.length.toLocaleString('ru-RU')+' / '+limits.history.toLocaleString('ru-RU');
+ const latest=history.reduce((max,item)=>{const value=Date.parse(item.savedAt||'');return Number.isFinite(value)&&value>max?value:max},0);
+ el('sellerActivity').textContent=latest?new Date(latest).toLocaleDateString('ru-RU'):'Пока нет расчётов';
+}
+el('sellerGoCalc').addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
+el('sellerGoRecords').addEventListener('click',()=>{recordsPanel.scrollIntoView({behavior:'smooth',block:'start'})});
 function updateAuthUI(){
+ renderSellerOverview();
  const signedIn=Boolean(accountUser);
  const stateBadge=el('authStateBadge');
  stateBadge.className='authStateBadge '+(signedIn?'is-in':'is-out');
