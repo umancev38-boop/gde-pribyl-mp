@@ -135,6 +135,15 @@ body[data-market] .note{border-color:var(--line)}
 body[data-market] .legalLinks a{color:var(--brand-strong)}
 
 
+
+/* Very narrow phones: stack the brand and marketplace selector without horizontal overflow. */
+@media(max-width:340px){
+ header{flex-wrap:wrap;row-gap:8px}
+ header>div:first-child{width:100%;min-width:0}
+ .headerControls{width:100%;flex-direction:row;align-items:center;justify-content:space-between}
+ .headerControls label{white-space:normal}
+ #market{min-width:128px;max-width:150px}
+}
 </style>
 </head>
 <body>
