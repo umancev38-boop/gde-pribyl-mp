@@ -108,10 +108,10 @@ const PORT = Number(process.env.PORT || 3000);
 const SITE_URL = process.env.SITE_URL || "https://gde-pribyl-mp.onrender.com";
 
 
-const MERCHANT_LOGIN = process.env.ROBOKASSA_MERCHANT_LOGIN || "";
-const PASSWORD_1 = process.env.ROBOKASSA_PASSWORD_1 || "";
-const PASSWORD_2 = process.env.ROBOKASSA_PASSWORD_2 || "";
-const HASH_ALGORITHM = (process.env.ROBOKASSA_HASH || "MD5").toLowerCase();
+const MERCHANT_LOGIN = (process.env.ROBOKASSA_MERCHANT_LOGIN || "").trim();
+const PASSWORD_1 = (process.env.ROBOKASSA_PASSWORD_1 || "").trim();
+const PASSWORD_2 = (process.env.ROBOKASSA_PASSWORD_2 || "").trim();
+const HASH_ALGORITHM = (process.env.ROBOKASSA_HASH || "MD5").trim().toLowerCase();
 const TEST_MODE = process.env.ROBOKASSA_TEST_MODE === "true";
 const DATABASE_URL = process.env.DATABASE_URL || "";
 const ALLOWED_HASHES = new Set(["md5", "sha1", "sha256", "sha384", "sha512"]);
@@ -807,7 +807,7 @@ app.post("/api/payments/create", rateLimit({ max: 8 }), requireUser, sameOrigin,
     );
 
     const itemName = `Подписка Где прибыль МП ${String(plan.label || planCode).slice(0, 70)}`.slice(0, 128);
-    const receipt = JSON.stringify({
+    const receiptJson = JSON.stringify({
       items: [{
         name: itemName,
         quantity: 1,
@@ -816,19 +816,23 @@ app.post("/api/payments/create", rateLimit({ max: 8 }), requireUser, sameOrigin,
         tax: "none"
       }]
     });
+    // Robokassa expects Receipt in application/x-www-form-urlencoded form:
+    // spaces must be encoded as "+" (not "%20"). Use the exact same value
+    // both in the request and in SignatureValue.
+    const encodedReceipt = new URLSearchParams({ receipt: receiptJson }).get("receipt");
     const params = {
       MerchantLogin: MERCHANT_LOGIN,
       OutSum: amount,
       InvId: invoiceId,
       Description: `Подписка Где прибыль МП ${String(plan.label || planCode).slice(0, 80)}`,
-      Receipt: encodeURIComponent(receipt),
+      Receipt: encodedReceipt,
       Culture: "ru",
       Encoding: "utf-8",
       Shp_user: String(userId)
     };
     if (email) params.Email = email;
     if (TEST_MODE) params.IsTest = "1";
-    params.SignatureValue = paymentSignature(amount, invoiceId, encodeURIComponent(receipt), { Shp_user: String(userId) });
+    params.SignatureValue = paymentSignature(amount, invoiceId, encodedReceipt, { Shp_user: String(userId) });
 
     res.json({
       paymentUrl: "https://auth.robokassa.ru/Merchant/Index.aspx",
