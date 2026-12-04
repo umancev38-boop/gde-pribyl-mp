@@ -42,6 +42,7 @@ footer{max-width:1080px;margin:22px auto 40px;padding:0 18px;color:#82909c;font-
 
 .pricing{margin:20px 0}.pricingIntro{color:var(--muted);margin:-8px 0 16px;font-size:13px}.priceGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.priceCard{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff}.priceCard h3{margin:0 0 5px;font-size:16px}.priceValue{font-size:25px;font-weight:850;letter-spacing:-.03em}.priceCard p{font-size:13px;color:var(--muted);margin:8px 0 0}.priceNote{font-size:12px;color:var(--muted);margin-top:12px}.legalLinks{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.legalLinks a{color:#315b43;text-decoration:none;font-weight:650}.legalLinks a:hover{text-decoration:underline}.serviceDescription{margin:0 0 16px;padding:14px;background:#f5f8fa;border:1px solid var(--line);border-radius:12px}.serviceDescription p{font-size:13px;color:var(--muted);margin:6px 0}.consentRow{display:flex;gap:9px;align-items:flex-start;max-width:680px;margin:12px 0;font-size:12px;color:var(--muted)}.consentRow input{width:auto;margin-top:4px}.siteDetails{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted)}.siteDetails p{margin:4px 0}
 @media(max-width:760px){.priceGrid{grid-template-columns:1fr}}
+.expenseChart{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--white)}.expenseChart h3{margin:0 0 12px;font-size:15px}.expenseBarList{display:grid;gap:11px}.expenseBarItem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;font-size:12px}.expenseBarItem strong{font-size:12px;font-variant-numeric:tabular-nums}.expenseBarTrack{grid-column:1/-1;height:9px;border-radius:20px;background:var(--brand-soft);overflow:hidden}.expenseBarFill{height:100%;border-radius:20px;background:var(--brand);transition:width .2s ease}.expenseBarItem span{color:var(--muted)}
 .portfolioTable{width:100%;border-collapse:collapse;font-size:13px}.portfolioTable th,.portfolioTable td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.portfolioTable th{color:var(--muted);font-weight:700}.portfolioTableWrap{overflow-x:auto}.insightItem{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0;font-size:13px}.insightItem strong{display:block;margin-bottom:3px}.insightItem.warn{background:#fff8e8;border-color:#f2e3bd}.insightItem.good{background:#f2f7f4;border-color:#dcebe1}
 textarea{width:100%;border:1px solid #d6e0e7;border-radius:10px;padding:12px 13px;font:inherit;color:var(--ink);background:white;min-height:110px;resize:vertical}.accountPanel{margin:20px 0}.accountGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.accountActions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.accountMeta{font-size:13px;color:var(--muted);margin:8px 0}.accountStatus{font-size:13px;min-height:20px;margin-top:10px;color:var(--green)}.accountStatus.warn{color:#8a5b0b}
 .authStateBadge{display:flex;align-items:center;gap:10px;padding:13px 15px;margin:12px 0 16px;border:1px solid #e3c9c9;border-radius:12px;background:#fff7f7;color:#8b3434;font-size:15px;font-weight:700}.authStateBadge::before{content:'';width:11px;height:11px;flex:0 0 11px;border-radius:50%;background:#c64b4b;box-shadow:0 0 0 4px #f4dddd}.authStateBadge.is-in{border-color:#b9dfc9;background:#f0faf4;color:#137a49}.authStateBadge.is-in::before{background:#15945b;box-shadow:0 0 0 4px #d5efdf}.accountStatus{padding:10px 12px;border-radius:9px;background:#f1f7f3;font-size:14px;line-height:1.45}.accountStatus.warn{background:#fff7e8;color:#8a5b0b}.accountMeta.is-in{padding:11px 13px;border:1px solid #b9dfc9;border-radius:10px;background:#f0faf4;color:#137a49;font-weight:600}
@@ -242,6 +243,7 @@ body[data-market] .legalLinks a{color:var(--brand-strong)}
 <div class="line"><span>Закупка</span><b id="costValue">800 ₽</b></div>
 <div class="line"><span>Логистика, эквайринг, доставка, реклама и прочее</span><b id="opsValue">590 ₽</b></div><div class="line"><span>Ожидаемые расходы на невыкуп и возвраты</span><b id="returnsValue">0 ₽</b></div>
 </div>
+<div class="expenseChart" id="expenseChart" aria-live="polite"><h3>Структура расходов</h3><p class="empty">Заполни параметры, чтобы увидеть распределение расходов.</p></div>
 <div id="validation" class="note" role="status" aria-live="polite">Важно: это предварительная модель. Тарифы WB можно импортировать из доступной официальной JSON-выгрузки или ввести вручную. Тарифы Ozon вводятся вручную без API-ключей. Реальные удержания также зависят от возвратов, хранения, скидок и условий договора. Вводи фактические значения из кабинета продавца. Расчёт не является налоговой или финансовой консультацией.</div>
 </aside>
 </div>
@@ -406,6 +408,23 @@ applyMarketplaceTheme();
 const num=id=>Math.max(0,Number(el(id).value)||0);
 const money=n=>n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
 const show=n=>Number.isFinite(n)?money(n):'—';
+function renderExpenseChart(valid,parts){
+ const root=el('expenseChart');root.replaceChildren();
+ const heading=document.createElement('h3');heading.textContent='Структура расходов';root.append(heading);
+ if(!valid){const note=document.createElement('p');note.className='empty';note.textContent='Заполни параметры, чтобы увидеть распределение расходов.';root.append(note);return}
+ const total=parts.reduce((sum,item)=>sum+item.value,0);
+ if(total<=0){const note=document.createElement('p');note.className='empty';note.textContent='Расходы не указаны.';root.append(note);return}
+ const list=document.createElement('div');list.className='expenseBarList';
+ parts.forEach(item=>{
+  const row=document.createElement('div');row.className='expenseBarItem';
+  const label=document.createElement('span');label.textContent=item.label;
+  const amount=document.createElement('strong');amount.textContent=money(item.value)+' · '+(item.value/total*100).toFixed(1).replace('.',',')+'%';
+  const track=document.createElement('div');track.className='expenseBarTrack';
+  const fill=document.createElement('div');fill.className='expenseBarFill';fill.style.width=Math.max(0,Math.min(100,item.value/total*100))+'%';
+  track.append(fill);row.append(label,amount,track);list.append(row);
+ });
+ root.append(list);
+}
 function calc(){
  const raw=Object.fromEntries(ids.map(id=>[id,Number(el(id).value)]));
  const p=raw.price,c=raw.cost,r=raw.commission/100,l=raw.logistics,acq=raw.marketplaceAcquiring,delivery=raw.marketplaceDelivery,a=raw.ads,o=raw.other,s=raw.storage,pack=raw.packaging,buyout=raw.buyoutRate/100,returnCost=raw.returnCostPerNonBuyout,manualRet=raw.returns,t=raw.tax/100,q=raw.quantity;
@@ -418,6 +437,7 @@ function calc(){
  el('margin').textContent=valid?margin.toFixed(1).replace('.',',')+'%':'—';el('total').textContent=valid?show(profit*q):'—';el('expenses').textContent=valid?show(expenses*q):'—';el('expensePerUnit').textContent=valid?show(expenses):'—';el('breakeven').textContent=valid?show(be):'—';
  el('feeValue').textContent=valid?show(fee):'—';el('taxValue').textContent=valid?show(tax):'—';el('costValue').textContent=valid?show(c):'—';el('opsValue').textContent=valid?show(ops-ret):'—';el('returnsValue').textContent=valid?show(ret):'—';
  el('marketLabel').textContent=el('market').value+' · по введённым параметрам';
+ renderExpenseChart(valid,[{label:'Закупка',value:c},{label:'Комиссия площадки',value:fee},{label:'Налог',value:tax},{label:'Логистика, реклама и прочее',value:ops-ret},{label:'Возвраты и невыкупы',value:ret}]);
  el('validation').textContent=valid?'Важно: предварительная модель. Расход на невыкуп распределяется на выкупленные продажи по формуле: стоимость одного невыкупа × (100% − процент выкупа) / процент выкупа. Предполагается, что каждый недовыкупленный заказ возвращается и указанная стоимость включает все расходы по нему. Не дублируй эти суммы в логистике и дополнительном резерве. Тарифы WB подставляются только после загрузки совместимого JSON-файла; тарифы Ozon вводятся вручную. Все ставки необходимо сверять с фактическими начислениями.':'Проверь данные: цена должна быть больше нуля; расходы не могут быть отрицательными; комиссия и налог должны быть от 0 до 100%, а вместе меньше 100%; процент выкупа должен быть больше 0 и не выше 100%; количество продаж должно быть целым числом не меньше 1.';
  return {market:el('market').value,price:p,cost:c,commission:raw.commission,logistics:l,marketplaceAcquiring:acq,marketplaceDelivery:delivery,ads:a,other:o,storage:s,packaging:pack,buyoutRate:raw.buyoutRate,returnCostPerNonBuyout:returnCost,manualReturns:manualRet,expectedReturns,returns:ret,tax:raw.tax,quantity:q,profit,margin,total:profit*q,expenses,expensesPerUnit:expenses,expensesTotal:expenses*q,breakeven:be,valid};
 }
