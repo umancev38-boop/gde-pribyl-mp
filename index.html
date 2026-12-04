@@ -99,6 +99,20 @@ button.auth-ready{background:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)
 #market{border:2px solid var(--brand);background-color:var(--brand-soft);font-weight:750;color:var(--brand-strong)}
 
 /* Strong, unmistakable marketplace themes */
+/* Marketplace selector stays visible in the top-right header */
+header{align-items:center}
+.headerControls{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.headerControls label{color:#fff;font-size:13px;font-weight:750;white-space:nowrap}
+#market{width:auto;min-width:150px;max-width:210px;margin:0;padding:10px 36px 10px 12px;border:2px solid var(--brand);border-radius:11px;background:var(--brand-soft);color:var(--brand-strong);font-weight:800}
+@media(max-width:480px){
+ header{flex-direction:row;align-items:center;gap:10px}
+ .headerControls{flex-direction:column;align-items:flex-end;gap:4px}
+ .headerControls label{font-size:11px}
+ #market{min-width:132px;max-width:145px;padding:8px 26px 8px 9px;font-size:14px}
+ .brand{font-size:15px}
+ .tag{font-size:11px}
+}
+
 body[data-market="Wildberries"]{
  --bg:#f7eff9;--navy:#68206f;--line:#ead7ed;--white:#fffaff;
  --muted:#755d79;--brand:#c135a8;--brand-strong:#96247f;--brand-soft:#f5e3f4;--brand-ring:#c135a83d;
@@ -121,7 +135,7 @@ body[data-market] .legalLinks a{color:var(--brand-strong)}
 </style>
 </head>
 <body>
-<header><div><div class="brand">ГДЕ ПРИБЫЛЬ <span>МП</span> (МАРКЕТПЛЕЙСОВ)</div><div class="tag">Инструмент продавца маркетплейсов</div></div><div class="tag">Калькулятор прибыли</div></header>
+<header><div><div class="brand">ГДЕ ПРИБЫЛЬ <span>МП</span> (МАРКЕТПЛЕЙСОВ)</div><div class="tag">Инструмент продавца маркетплейсов</div></div><div class="headerControls"><label for="market">Твоя площадка</label><select id="market" aria-label="Выбери маркетплейс"><option>Wildberries</option><option>Ozon</option></select></div></header>
 <main>
 <section class="hero"><h1>Считай прибыль,<br>а не только оборот.</h1><p>Введи цену, закупку и расходы. Калькулятор покажет расчётную прибыль с одной продажи и маржинальность по введённым данным.</p></section>
 <section class="panel accountPanel" id="accountPanel" aria-labelledby="accountTitle">
@@ -194,7 +208,7 @@ body[data-market] .legalLinks a{color:var(--brand-strong)}
 <section class="panel">
 <h2>Параметры товара</h2>
 <div class="fields">
-<div class="field full"><label for="market">Площадка</label><select id="market"><option>Wildberries</option><option>Ozon</option></select></div>
+
 <div class="field"><label for="price">Цена продажи, ₽</label><input id="price" type="number" min="0" step="0.01" value="2490"></div>
 <div class="field"><label for="cost">Закупка товара, ₽</label><input id="cost" type="number" min="0" step="0.01" value="800"></div>
 <div class="field"><label for="commission">Комиссия площадки, % (введи свою ставку)</label><input id="commission" type="number" min="0" max="100" step="0.1" value="15"></div>
