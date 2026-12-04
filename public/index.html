@@ -878,7 +878,7 @@ function renderBulkResults(){
  table.append(body);root.append(table);el('bulkResultActions').hidden=!bulkRows.some(x=>x.valid);
 }
 function bulkCsv(rows){
- const quote=x=>'"'+String(x??'').replace(/"/g,'""')+'"';
+ const quote=x=>{let value=String(x??'');if(typeof x==='string'&&/^[\\s]*[=+\\-@]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'};
  const headers=['Название','Площадка','Цена','Закупка','Комиссия','Логистика','Эквайринг','Доставка','Реклама','Прочее','Хранение','Упаковка','Возвраты','Выкуп %','Расход на невыкуп','Налог','Количество','Прибыль / шт.','Маржа %','Безубыточная цена','Прибыль всего','Статус'];
  const lines=[headers,...rows.map(x=>[x.name,x.values.market,x.values.price,x.values.cost,x.values.commission,x.values.logistics,x.values.marketplaceAcquiring,x.values.marketplaceDelivery,x.values.ads,x.values.other,x.values.storage,x.values.packaging,x.values.returns,x.values.buyoutRate,x.values.returnCostPerNonBuyout,x.values.tax,x.values.quantity,x.valid?x.profit:'',x.valid?x.margin.toFixed(2):'',x.valid?x.breakeven:'',x.valid?x.total:'',x.valid?'OK':x.error])];
  return '\ufeff'+lines.map(row=>row.map(quote).join(';')).join('\r\n');
