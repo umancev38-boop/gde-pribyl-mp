@@ -47,7 +47,7 @@ jobs:
           api_ok=false
           for attempt in {1..8}; do
             if curl --silent --show-error --fail --max-time 25 "$api_url" -o /tmp/health.json; then
-              if node -e 'const h=require("/tmp/health.json"); if(h.ok!==true || h.version!=="1.0.0" || h.databaseHealthy!==true) process.exit(1)'; then
+              if node -e 'const h=require("/tmp/health.json"); if(h.ok!==true || h.version!=="1.0.0" || h.databaseHealthy!==true || h.accountsConfigured!==true || h.passwordAuthConfigured!==true || h.recoveryCodesConfigured!==true || h.paymentsConfigured!==true || h.testMode===true || h.planSummary?.pro?.amount!==499 || h.planSummary?.pro?.days!==30 || h.planSummary?.business?.amount!==900 || h.planSummary?.business?.days!==30) process.exit(1)'; then
                 api_ok=true
                 break
               fi
