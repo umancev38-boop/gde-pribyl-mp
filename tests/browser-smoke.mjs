@@ -61,6 +61,22 @@ async function inspectViewport(browser, viewport, label, mobile = false) {
     viewport: document.documentElement.clientWidth,
     document: document.documentElement.scrollWidth,
     body: document.body.scrollWidth,
+    overflowing: [...document.querySelectorAll('body *')].map(el => {
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return {
+        tag: el.tagName,
+        id: el.id,
+        className: typeof el.className === 'string' ? el.className.slice(0, 100) : '',
+        left: Math.round(rect.left),
+        right: Math.round(rect.right),
+        width: Math.round(rect.width),
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        overflowX: style.overflowX,
+      };
+    }).filter(el => el.right > document.documentElement.clientWidth + 1 || el.left < -1)
+      .slice(0, 20),
   }));
   assert.ok(
     dimensions.document <= dimensions.viewport + 1 && dimensions.body <= dimensions.viewport + 1,
