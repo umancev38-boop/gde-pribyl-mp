@@ -98,6 +98,26 @@ button:hover:not(:disabled){background:var(--brand-strong)}
 button.auth-ready{background:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}
 #market{border:2px solid var(--brand);background-color:var(--brand-soft);font-weight:750;color:var(--brand-strong)}
 
+/* Strong, unmistakable marketplace themes */
+body[data-market="Wildberries"]{
+ --bg:#f7eff9;--navy:#68206f;--line:#ead7ed;--white:#fffaff;
+ --muted:#755d79;--brand:#c135a8;--brand-strong:#96247f;--brand-soft:#f5e3f4;--brand-ring:#c135a83d;
+}
+body[data-market="Ozon"]{
+ --bg:#edf4ff;--navy:#0047a8;--line:#d3e2f6;--white:#fbfdff;
+ --muted:#536d8d;--brand:#005bce;--brand-strong:#00449e;--brand-soft:#e0edff;--brand-ring:#005bce3d;
+}
+body[data-market] header{background:var(--navy)}
+body[data-market] .result{background:var(--navy)}
+body[data-market] .panel{background:var(--white);border-color:var(--line);box-shadow:0 8px 30px var(--brand-ring)}
+body[data-market] .metric{background:var(--brand-soft);border:1px solid var(--line)}
+body[data-market] input,body[data-market] select,body[data-market] textarea{border-color:var(--line)}
+body[data-market] button{background:var(--brand)}
+body[data-market] button.secondary{background:var(--brand-soft);color:var(--brand-strong);border:1px solid var(--line)}
+body[data-market] .note{border-color:var(--line)}
+body[data-market] .legalLinks a{color:var(--brand-strong)}
+
+
 </style>
 </head>
 <body>
