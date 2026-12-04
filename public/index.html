@@ -895,7 +895,7 @@ el('bulkSave').addEventListener('click',()=>{
  const valid=bulkRows.filter(x=>x.valid),all=readStore(PRODUCT_KEY),limit=accountLimits?.products??PLAN_LIMITS[currentPlan].products,remaining=Math.max(0,limit-all.length);
  if(!valid.length){el('bulkStatus').textContent='Нет корректных строк для сохранения.';return}
  if(valid.length>remaining){el('bulkStatus').textContent='Можно сохранить '+remaining+' из '+valid.length+' товаров: достигнут лимит тарифа. Повышать тариф автоматически ничего не будет.';return}
- const additions=valid.map(x=>({...x, id:crypto.randomUUID(),...x.values,values:Object.fromEntries(ids.map(id=>[id,String(x.values[id])])),savedAt:new Date().toISOString()}));
+ const additions=valid.map(x=>({id:crypto.randomUUID(),name:x.name,market:x.values.market,...x.values,profit:x.profit,margin:x.margin,total:x.total,expenses:x.expenses,breakeven:x.breakeven,values:Object.fromEntries(ids.map(id=>[id,String(x.values[id])])),savedAt:new Date().toISOString()}));
  all.push(...additions);if(writeStore(PRODUCT_KEY,all)){renderRecords();renderBusinessDashboard();el('bulkStatus').textContent='Сохранено товаров: '+additions.length+'.';el('bulkStatus').className='hint bulkStatusSuccess'}
 });
 el('bulkExport').addEventListener('click',()=>downloadBulkCsv(bulkRows,'gpm-bulk-results.csv'));
@@ -924,7 +924,7 @@ function renderSellerOverview(){
  el('sellerPlan').textContent=currentPlan.toUpperCase()+(accountUser?.isOwner?' · ВЛАДЕЛЕЦ':'');
  el('sellerProducts').textContent=products.length.toLocaleString('ru-RU')+' / '+limits.products.toLocaleString('ru-RU');
  el('sellerHistory').textContent=history.length.toLocaleString('ru-RU')+' / '+limits.history.toLocaleString('ru-RU');
- const latest=history.reduce((max,item)=>{const value=Date.parse(item.savedAt||'');return Number.isFinite(value)&&value>max?value:max},0);
+ const latest=[...history,...products].reduce((max,item)=>{const value=Date.parse(item.savedAt||'');return Number.isFinite(value)&&value>max?value:max},0);
  el('sellerActivity').textContent=latest?new Date(latest).toLocaleDateString('ru-RU'):'Пока нет расчётов';
 }
 el('sellerGoCalc').addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
