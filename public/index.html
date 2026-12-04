@@ -957,18 +957,22 @@ async function checkPaymentConfig(){
   const health=await apiRequest('/health');
   const pro=health.planSummary?.pro,business=health.planSummary?.business;
   const pricesMatch=Number(pro?.amount)===499&&Number(business?.amount)===900&&Number(pro?.days)===30&&Number(business?.days)===30;
-  paymentsReady=health.paymentsConfigured===true&&pricesMatch;
-  paymentConfigMessage=health.paymentsConfigured!==true
-   ?'Оплата временно отключена: Robokassa ещё не полностью настроена на сервере.'
-   :!pricesMatch
-    ?'Оплата отключена: серверные цены или сроки тарифов не совпадают с опубликованными условиями.'
-    :health.testMode===true
-     ?'ТЕСТОВЫЙ РЕЖИМ: можно проверить переход в Robokassa и активацию тарифа, реальные деньги не списываются.'
-     :'Оплата через Robokassa доступна.';
+  paymentsReady=health.ok===true&&health.paymentsConfigured===true&&pricesMatch;
+  paymentConfigMessage=!health.ok
+   ?'Сервер оплаты или база данных временно недоступны. Попробуй позже.'
+   :health.paymentsConfigured!==true
+    ?'Оплата временно отключена: Robokassa ещё не полностью настроена на сервере.'
+    :!pricesMatch
+     ?'Оплата отключена: серверные цены или сроки тарифов не совпадают с опубликованными условиями.'
+     :health.testMode===true
+      ?'ТЕСТОВЫЙ РЕЖИМ: можно проверить переход в Robokassa, реальные деньги не списываются.'
+      :'Оплата через Robokassa доступна.';
  }catch(error){
-  paymentsReady=false;paymentConfigMessage='Не удалось проверить настройки Robokassa. Оплата временно отключена.';
+  paymentsReady=false;
+  paymentConfigMessage='Не удалось связаться с сервером оплаты. Проверь подключение и повтори попытку.';
  }
  updateAuthUI();
+ return paymentsReady;
 }
 async function refreshOwnerOverview(){
  const panel=el('ownerPanel');
@@ -1228,35 +1232,76 @@ function applyOzonManualTariffs(){
 el('applyOzonManualTariffs').addEventListener('click',applyOzonManualTariffs);
 
  async function startPayment(planCode,button){
-  const original=button.textContent;button.disabled=true;button.textContent='Создаём платёж…';
- try{
-  if(!accountUser)throw new Error('Сначала войди в аккаунт.');
-  if(!el('paymentConsent').checked)throw new Error('Перед оплатой ознакомься с офертой и политикой и отметь согласие.');
-  const data=await apiRequest('/api/payments/create',{method:'POST',body:JSON.stringify({plan:planCode})});
-  if(!data.paymentUrl||!data.paymentParams)throw new Error('Параметры платежа не получены.');
-  const form=document.createElement('form');form.method='POST';form.action=data.paymentUrl;
-  Object.entries(data.paymentParams).forEach(([key,value])=>{
-   const field=document.createElement('input');field.type='hidden';field.name=key;field.value=String(value);form.appendChild(field);
-  });
-  document.body.appendChild(form);form.submit();
- }catch(error){paymentStatus.textContent=error.message;button.disabled=false;button.textContent=original}
+  const original=button.textContent;
+  if(button.dataset.paymentBusy==='1')return;
+  button.dataset.paymentBusy='1';
+  button.disabled=true;
+  button.setAttribute('aria-busy','true');
+  button.textContent='Проверяем оплату…';
+  try{
+   if(!['pro','business'].includes(planCode))throw new Error('Неизвестный тариф. Обнови страницу.');
+   if(!accountUser)throw new Error('Сначала войди в аккаунт. Регистрация и вход бесплатные.');
+   if(!el('paymentConsent').checked){
+    el('paymentConsent').focus();
+    throw new Error('Поставь отметку согласия с офертой и политикой перед оплатой.');
+   }
+   const ready=await checkPaymentConfig();
+   button.disabled=true;
+   if(!ready)throw new Error(paymentConfigMessage);
+   paymentStatus.textContent='Создаём защищённый счёт…';
+   button.textContent='Создаём платёж…';
+   const data=await apiRequest('/api/payments/create',{method:'POST',body:JSON.stringify({plan:planCode})});
+   if(!data||typeof data.paymentUrl!=='string'||!data.paymentParams||typeof data.paymentParams!=='object'){
+    throw new Error('Сервер не вернул параметры платежа. Подписка не оформлена.');
+   }
+   const destination=new URL(data.paymentUrl,location.href);
+   if(destination.protocol!=='https:'||destination.hostname!=='auth.robokassa.ru'){
+    throw new Error('Получен недопустимый адрес платёжной страницы. Переход отменён.');
+   }
+   const params=data.paymentParams;
+   for(const key of ['MerchantLogin','OutSum','InvId','SignatureValue']){
+    if(params[key]===undefined||params[key]===null||String(params[key]).trim()===''){
+     throw new Error('Сервер не передал обязательный параметр платежа: '+key+'.');
+    }
+   }
+   const form=document.createElement('form');
+   form.method='POST';
+   form.action=destination.href;
+   form.target='_self';
+   form.acceptCharset='UTF-8';
+   form.autocomplete='off';
+   Object.entries(params).forEach(([key,value])=>{
+    if(value===undefined||value===null)return;
+    const field=document.createElement('input');
+    field.type='hidden';
+    field.name=key;
+    field.value=String(value);
+    form.appendChild(field);
+   });
+   document.body.appendChild(form);
+   paymentStatus.textContent='Счёт создан. Перенаправляем на защищённую страницу Robokassa…';
+   button.textContent='Переходим к оплате…';
+   HTMLFormElement.prototype.submit.call(form);
+  }catch(error){
+   paymentStatus.textContent=error.message||'Не удалось начать оформление платежа.';
+   button.disabled=false;
+   button.textContent=original;
+   button.removeAttribute('aria-busy');
+   button.dataset.paymentBusy='0';
+  }
 }
-// Надёжный выбор тарифа: делегированный обработчик на документе
-// перехватывает нажатия в мобильных браузерах даже при перерисовке карточек.
+// Прямые обработчики на обеих кнопках. Карточки статичны, поэтому делегирование
+// через document не требуется и не должно перехватывать чужие нажатия.
 document.querySelectorAll('[data-pay-plan]').forEach(button=>{
+ button.type='button';
  button.disabled=false;
  button.removeAttribute('aria-disabled');
  button.style.pointerEvents='auto';
+ button.addEventListener('click',event=>{
+  event.preventDefault();
+  startPayment(button.dataset.payPlan,button);
+ });
 });
-document.addEventListener('click',event=>{
- const button=event.target instanceof Element?event.target.closest('[data-pay-plan]'):null;
- if(!button)return;
- event.preventDefault();
- event.stopPropagation();
- if(button.dataset.paymentBusy==='1')return;
- button.dataset.paymentBusy='1';
- startPayment(button.dataset.payPlan,button).finally(()=>{button.dataset.paymentBusy='0'});
-},true);
 const paymentReturn=new URLSearchParams(location.search).get('payment');
 if(paymentReturn==='failed')paymentStatus.textContent='Платёж не завершён. Подписка не активирована.';
 else if(paymentReturn==='verification_failed')paymentStatus.textContent='Не удалось подтвердить платёж при возврате. Если оплата прошла, обнови страницу через несколько секунд или обратись в поддержку.';
