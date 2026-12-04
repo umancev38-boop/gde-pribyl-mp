@@ -85,6 +85,19 @@ button,.fileButton{min-height:44px;touch-action:manipulation;-webkit-tap-highlig
  input,select{scroll-margin-block:100px}
 }
 
+
+/* Marketplace brand themes: visual-only; calculator values and formulas stay unchanged. */
+:root{--brand:#b52a9b;--brand-strong:#9e2188;--brand-soft:#f8eafa;--brand-ring:#b52a9b24}
+body[data-market="Wildberries"]{--bg:#faf5fa;--brand:#c135a8;--brand-strong:#a92791;--brand-soft:#f8eafa;--brand-ring:#c135a824}
+body[data-market="Ozon"]{--bg:#f2f7ff;--brand:#005bce;--brand-strong:#004bb0;--brand-soft:#e8f1ff;--brand-ring:#005bce24}
+body{transition:background-color .22s ease}
+header .brand span{color:var(--brand)}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}
+button{background:var(--brand);transition:background-color .18s ease,box-shadow .18s ease}
+button:hover:not(:disabled){background:var(--brand-strong)}
+button.auth-ready{background:var(--brand);box-shadow:0 0 0 3px var(--brand-ring)}
+#market{border:2px solid var(--brand);background-color:var(--brand-soft);font-weight:750;color:var(--brand-strong)}
+
 </style>
 </head>
 <body>
@@ -347,6 +360,15 @@ const writeStore=(key,value)=>{
  try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){alert('Не удалось сохранить данные. Проверь свободное место и настройки браузера.');return false}
 };
 const el=id=>document.getElementById(id);
+function applyMarketplaceTheme(){
+ const market=el('market')?.value==='Ozon'?'Ozon':'Wildberries';
+ document.body.dataset.market=market;
+ const themeColor=market==='Ozon'?'#005bce':'#c135a8';
+ const meta=document.querySelector('meta[name="theme-color"]');
+ if(meta)meta.setAttribute('content',themeColor);
+}
+el('market').addEventListener('change',applyMarketplaceTheme);
+applyMarketplaceTheme();
 const num=id=>Math.max(0,Number(el(id).value)||0);
 const money=n=>n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
 const show=n=>Number.isFinite(n)?money(n):'—';
