@@ -146,13 +146,12 @@ function sortedShp(params) {
     .sort((a, b) => a.localeCompare(b))
     .map((key) => `${key}=${params[key]}`);
 }
-function paymentSignature(amount, invoiceId, encodedReceipt, extraParams = {}) {
+function paymentSignature(amount, invoiceId, extraParams = {}) {
   const tail = sortedShp(extraParams);
   return digest([
     MERCHANT_LOGIN,
     amount,
     invoiceId,
-    encodedReceipt,
     PASSWORD_1,
     ...tail
   ].join(":"));
@@ -806,33 +805,21 @@ app.post("/api/payments/create", rateLimit({ max: 8 }), requireUser, sameOrigin,
       [planCode, amount, invoiceId, userId]
     );
 
-    const itemName = `Подписка Где прибыль МП ${String(plan.label || planCode).slice(0, 70)}`.slice(0, 128);
-    const receiptJson = JSON.stringify({
-      items: [{
-        name: itemName,
-        quantity: 1,
-        sum: Number(amount),
-        payment_object: "service",
-        tax: "none"
-      }]
-    });
-    // Robokassa expects Receipt in application/x-www-form-urlencoded form:
-    // spaces must be encoded as "+" (not "%20"). Use the exact same value
-    // both in the request and in SignatureValue.
-    const encodedReceipt = encodeURIComponent(receiptJson);
+    // Receipt is intentionally omitted: Robokassa can create its standard
+    // fiscal receipt automatically. This avoids an unnecessary modifier
+    // in SignatureValue while isolating the error-29 signature issue.
     const params = {
       MerchantLogin: MERCHANT_LOGIN,
       OutSum: amount,
       InvId: invoiceId,
       Description: `Подписка Где прибыль МП ${String(plan.label || planCode).slice(0, 80)}`,
-      Receipt: encodedReceipt,
       Culture: "ru",
       Encoding: "utf-8",
       Shp_user: String(userId)
     };
     if (email) params.Email = email;
     if (TEST_MODE) params.IsTest = "1";
-    params.SignatureValue = paymentSignature(amount, invoiceId, encodedReceipt, { Shp_user: String(userId) });
+    params.SignatureValue = paymentSignature(amount, invoiceId, { Shp_user: String(userId) });
 
     res.json({
       paymentUrl: "https://auth.robokassa.ru/Merchant/Index.aspx",
