@@ -143,7 +143,7 @@ function safeEqual(a, b) {
 function sortedShp(params) {
   return Object.keys(params)
     .filter((key) => key.toLowerCase().startsWith("shp_"))
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .map((key) => `${key}=${params[key]}`);
 }
 function paymentSignature(amount, invoiceId, extraParams = {}) {
@@ -815,10 +815,11 @@ app.post("/api/payments/create", rateLimit({ max: 8 }), requireUser, sameOrigin,
       Description: `Подписка Где прибыль МП ${String(plan.label || planCode).slice(0, 80)}`,
       Culture: "ru",
       Encoding: "utf-8",
+      Shp_user: String(userId)
     };
     if (email) params.Email = email;
     if (TEST_MODE) params.IsTest = "1";
-    params.SignatureValue = paymentSignature(amount, invoiceId);
+    params.SignatureValue = paymentSignature(amount, invoiceId, { Shp_user: String(userId) });
 
     res.json({
       paymentUrl: "https://auth.robokassa.ru/Merchant/Index.aspx",
@@ -832,7 +833,7 @@ app.post("/api/payments/create", rateLimit({ max: 8 }), requireUser, sameOrigin,
   }
 });
 
-async function settleConfirmedPayment(invoiceId, amount) {
+async function settleConfirmedPayment(invoiceId, userId, amount) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -845,7 +846,7 @@ async function settleConfirmedPayment(invoiceId, amount) {
       return { ok: false, status: 404, code: "UNKNOWN_INVOICE" };
     }
     const payment = found.rows[0];
-    if (!payment.user_id) {
+    if (String(payment.user_id || "") !== userId) {
       await client.query("ROLLBACK");
       return { ok: false, status: 400, code: "USER_MISMATCH" };
     }
@@ -874,7 +875,7 @@ async function settleConfirmedPayment(invoiceId, amount) {
        ) active_period
        ON CONFLICT (payment_id) DO NOTHING
        RETURNING id`,
-      [payment.plan_code, Number(plan.days), payment.id, Number(payment.user_id)]
+      [payment.plan_code, Number(plan.days), payment.id, Number(userId)]
     );
     await client.query("COMMIT");
     console.info("Robokassa entitlement reconciled", JSON.stringify({
@@ -892,8 +893,9 @@ async function settleConfirmedPayment(invoiceId, amount) {
   }
 }
 
-function validRobokassaFields(invoiceId, amount) {
-  return /^\d+$/.test(invoiceId) && /^\d+(?:\.\d{1,6})?$/.test(amount);
+function validRobokassaFields(userId, invoiceId, amount) {
+  return /^\d+$/.test(userId) && /^\d+$/.test(invoiceId) &&
+    /^\d+(?:\.\d{1,6})?$/.test(amount);
 }
 function signedNotificationValid(params, secret) {
   const tail = sortedShp(params);
@@ -907,25 +909,28 @@ async function handleResult(req, res) {
   const invoiceId = String(params.InvId || "");
   const amount = String(params.OutSum || "");
   const signature = String(params.SignatureValue || "");
+  const userId = String(params.Shp_user || "");
   console.info("Robokassa result received", JSON.stringify({
     method: req.method,
     invoicePresent: Boolean(invoiceId),
+    userFieldPresent: Boolean(userId),
     signaturePresent: Boolean(signature)
   }));
-  const fieldsValid = validRobokassaFields(invoiceId, amount);
+  const fieldsValid = validRobokassaFields(userId, invoiceId, amount);
   const signatureValid = fieldsValid && signedNotificationValid(params, PASSWORD_2);
   if (!fieldsValid || !signatureValid) {
     console.warn("Robokassa result rejected", JSON.stringify({
       reason: !fieldsValid ? "invalid_fields" : "signature_mismatch",
       invoicePresent: Boolean(invoiceId),
-        amountFormatValid: /^\d+(?:\.\d{1,6})?$/.test(amount),
+      userFieldPresent: Boolean(userId),
+      amountFormatValid: /^\d+(?:\.\d{1,6})?$/.test(amount),
       signaturePresent: Boolean(signature),
       signatureLength: signature.length,
       hashAlgorithm: HASH_ALGORITHM
     }));
     return res.status(400).send("BAD_SIGNATURE");
   }
-  const settled = await settleConfirmedPayment(invoiceId, amount);
+  const settled = await settleConfirmedPayment(invoiceId, userId, amount);
   if (!settled.ok) return res.status(settled.status).send(settled.code);
   return res.type("text/plain").send(`OK${invoiceId}`);
 }
@@ -934,18 +939,20 @@ async function handleSuccess(req, res) {
   const params = { ...req.query, ...req.body };
   const invoiceId = String(params.InvId || "");
   const amount = String(params.OutSum || "");
+  const userId = String(params.Shp_user || "");
   const signature = String(params.SignatureValue || "");
-  const fieldsValid = validRobokassaFields(invoiceId, amount);
+  const fieldsValid = validRobokassaFields(userId, invoiceId, amount);
   const signatureValid = fieldsValid && signedNotificationValid(params, PASSWORD_1);
   if (!signatureValid) {
     console.warn("Robokassa success redirect not used for activation", JSON.stringify({
       reason: !fieldsValid ? "invalid_fields" : "signature_mismatch",
       invoicePresent: Boolean(invoiceId),
-        signaturePresent: Boolean(signature)
+      userFieldPresent: Boolean(userId),
+      signaturePresent: Boolean(signature)
     }));
     return res.redirect(`${SITE_URL}/?payment=verification_failed`);
   }
-  const settled = await settleConfirmedPayment(invoiceId, amount);
+  const settled = await settleConfirmedPayment(invoiceId, userId, amount);
   if (!settled.ok) {
     console.warn("Robokassa success redirect settlement failed:", settled.code);
     return res.redirect(`${SITE_URL}/?payment=verification_failed`);
