@@ -814,12 +814,11 @@ app.post("/api/payments/create", rateLimit({ max: 8 }), requireUser, sameOrigin,
       InvId: invoiceId,
       Description: `Подписка Где прибыль МП ${String(plan.label || planCode).slice(0, 80)}`,
       Culture: "ru",
-      Encoding: "utf-8",
-      Shp_user: String(userId)
+      Encoding: "utf-8"
     };
     if (email) params.Email = email;
     if (TEST_MODE) params.IsTest = "1";
-    params.SignatureValue = paymentSignature(amount, invoiceId, { Shp_user: String(userId) });
+    params.SignatureValue = paymentSignature(amount, invoiceId);
 
     res.json({
       paymentUrl: "https://auth.robokassa.ru/Merchant/Index.aspx",
