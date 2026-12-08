@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node --check server.js && node --check lib/testers.js && node --check public/testers.js && node --check scripts/restore-logical-backup.mjs && node server.js",
     "check": "node --check server.js && node --check lib/testers.js && node --check public/testers.js && node --check scripts/restore-logical-backup.mjs",
-    "test": "node --test"
+    "test": "node --test --test-concurrency=1"
   },
   "engines": {
     "node": ">=20"
