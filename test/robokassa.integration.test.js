@@ -6,7 +6,7 @@ import pg from "pg";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
-test("Robokassa payment signature, callback, replay and subscription lifecycle", {
+test("Robokassa checkout signature, callbacks, replay and subscription lifecycle", {
   skip: !databaseUrl && "TEST_DATABASE_URL is not configured"
 }, async () => {
   const port = 42000 + Math.floor(Math.random() * 10000);
@@ -26,6 +26,7 @@ test("Robokassa payment signature, callback, replay and subscription lifecycle",
       DATABASE_URL: databaseUrl,
       PGSSLMODE: "disable",
       FRONTEND_ORIGIN: origin,
+      SITE_URL: origin,
       PLAN_CONFIG_JSON: JSON.stringify(plans),
       ROBOKASSA_MERCHANT_LOGIN: merchant,
       ROBOKASSA_PASSWORD_1: password1,
@@ -70,7 +71,6 @@ test("Robokassa payment signature, callback, replay and subscription lifecycle",
     const cookie = registration.headers.get("set-cookie")?.match(/gpm_session=([^;]+)/)?.[1];
     assert.ok(cookie);
 
-
     const created = await request("/api/payments/create", {
       method: "POST",
       headers: {
@@ -86,38 +86,38 @@ test("Robokassa payment signature, callback, replay and subscription lifecycle",
     assert.equal(paymentParams.MerchantLogin, merchant);
     assert.equal(paymentParams.OutSum, "499.00");
     assert.equal(paymentParams.IsTest, "1");
-    const receipt = paymentParams.Receipt;
-    assert.ok(receipt.includes("+"), "Receipt spaces must use form encoding (+), not %20");
-    assert.ok(!receipt.includes("%20"), "Receipt must not use encodeURIComponent space encoding");
-    const shp = "Shp_user=" + paymentParams.Shp_user;
+    assert.equal(Object.hasOwn(paymentParams, "Receipt"), false);
+    assert.equal(Object.hasOwn(paymentParams, "Shp_user"), false);
     const expectedPaymentSignature = signature([
-      merchant, paymentParams.OutSum, paymentParams.InvId, receipt, password1, shp
+      merchant, paymentParams.OutSum, paymentParams.InvId, password1
     ].join(":"));
     assert.equal(paymentParams.SignatureValue, expectedPaymentSignature);
 
-    testPool = new pg.Pool({ connectionString: databaseUrl });
     const paymentBefore = await testPool.query(
       "SELECT id,status,amount,user_id,plan_code FROM payments WHERE robokassa_invoice_id=$1",
       [paymentParams.InvId]
     );
     assert.equal(paymentBefore.rowCount, 1);
     assert.equal(paymentBefore.rows[0].status, "pending");
-    assert.equal(String(paymentBefore.rows[0].user_id), paymentParams.Shp_user);
+    assert.ok(paymentBefore.rows[0].user_id);
 
     const callbackParams = {
       OutSum: Number(paymentParams.OutSum).toFixed(6),
-      InvId: paymentParams.InvId,
-      Shp_user: paymentParams.Shp_user
+      InvId: paymentParams.InvId
     };
     callbackParams.SignatureValue = signature([
-      callbackParams.OutSum, callbackParams.InvId, password2, shp
+      callbackParams.OutSum, callbackParams.InvId, password2
     ].join(":"));
+
     const callbackBody = new URLSearchParams(callbackParams).toString();
     const callback = () => request("/api/robokassa/result", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: callbackBody
     });
+    const getCallback = () => request(
+      "/api/robokassa/result?" + new URLSearchParams(callbackParams).toString()
+    );
 
     const paid = await callback();
     assert.equal(paid.status, 200);
@@ -126,6 +126,10 @@ test("Robokassa payment signature, callback, replay and subscription lifecycle",
     const replay = await callback();
     assert.equal(replay.status, 200);
     assert.equal(await replay.text(), "OK" + paymentParams.InvId);
+
+    const getReplay = await getCallback();
+    assert.equal(getReplay.status, 200);
+    assert.equal(await getReplay.text(), "OK" + paymentParams.InvId);
 
     const persisted = await testPool.query(
       `SELECT p.status,p.paid_at,s.plan_code,s.user_id,s.starts_at,s.expires_at,
@@ -138,7 +142,7 @@ test("Robokassa payment signature, callback, replay and subscription lifecycle",
     assert.equal(persisted.rows[0].status, "paid");
     assert.ok(persisted.rows[0].paid_at);
     assert.equal(persisted.rows[0].plan_code, "pro");
-    assert.equal(String(persisted.rows[0].user_id), paymentParams.Shp_user);
+    assert.equal(String(persisted.rows[0].user_id), String(paymentBefore.rows[0].user_id));
     assert.equal(Number(persisted.rows[0].subscription_count), 1, "callback replay must not duplicate subscriptions");
     const durationDays = (new Date(persisted.rows[0].expires_at) - new Date(persisted.rows[0].starts_at)) / 86400000;
     assert.ok(durationDays > 29.99 && durationDays < 30.01);
@@ -151,17 +155,18 @@ test("Robokassa payment signature, callback, replay and subscription lifecycle",
     assert.equal(badSignature.status, 400);
     assert.equal(await badSignature.text(), "BAD_SIGNATURE");
 
-    const mismatchParams = { ...callbackParams, Shp_user: String(Number(callbackParams.Shp_user) + 1) };
-    mismatchParams.SignatureValue = signature([
-      mismatchParams.OutSum, mismatchParams.InvId, password2, "Shp_user=" + mismatchParams.Shp_user
+    const successSignature = signature([
+      callbackParams.OutSum, callbackParams.InvId, password1
     ].join(":"));
-    const userMismatch = await request("/api/robokassa/result", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(mismatchParams).toString()
-    });
-    assert.equal(userMismatch.status, 400);
-    assert.equal(await userMismatch.text(), "USER_MISMATCH");
+    const success = await request(
+      "/payment/success?" + new URLSearchParams({
+        OutSum: callbackParams.OutSum,
+        InvId: callbackParams.InvId,
+        SignatureValue: successSignature
+      }).toString()
+    );
+    assert.equal(success.status, 302);
+    assert.equal(success.headers.get("location"), origin + "/?payment=return");
   } finally {
     await testPool?.end();
     child.kill("SIGTERM");
