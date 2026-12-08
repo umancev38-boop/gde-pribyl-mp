@@ -142,8 +142,8 @@ function safeEqual(a, b) {
 }
 function sortedShp(params) {
   return Object.keys(params)
-    .filter((key) => key.toLowerCase().startsWith("shp_"))
-    .sort((a, b) => a.localeCompare(b))
+    .filter((key) => key.startsWith("Shp_"))
+    .sort()
     .map((key) => `${key}=${params[key]}`);
 }
 function paymentSignature(amount, invoiceId, extraParams = {}) {
@@ -819,6 +819,17 @@ app.post("/api/payments/create", rateLimit({ max: 8 }), requireUser, sameOrigin,
     if (email) params.Email = email;
     if (TEST_MODE) params.IsTest = "1";
     params.SignatureValue = paymentSignature(amount, invoiceId);
+
+    console.info("Robokassa checkout created", JSON.stringify({
+      planCode,
+      amount,
+      invoicePresent: true,
+      merchantLogin: MERCHANT_LOGIN,
+      hashAlgorithm: HASH_ALGORITHM,
+      testMode: TEST_MODE,
+      signatureLength: params.SignatureValue.length,
+      customParameterCount: sortedShp(params).length
+    }));
 
     res.json({
       paymentUrl: "https://auth.robokassa.ru/Merchant/Index.aspx",
