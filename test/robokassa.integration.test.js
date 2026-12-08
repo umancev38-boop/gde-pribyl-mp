@@ -163,7 +163,8 @@ test("Robokassa checkout signature, callbacks, replay and subscription lifecycle
         OutSum: callbackParams.OutSum,
         InvId: callbackParams.InvId,
         SignatureValue: successSignature
-      }).toString()
+      }).toString(),
+      { redirect: "manual" }
     );
     assert.equal(success.status, 302);
     assert.equal(success.headers.get("location"), origin + "/?payment=return");
